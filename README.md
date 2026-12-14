@@ -19,14 +19,6 @@ Repo Research Agent reads pinned Git commits from **checkout-free bare snapshots
 
 ---
 
-## Architecture & Design Docs
-
-- [DESIGN_SPEC.md](DESIGN_SPEC.md) — Full system architecture, core boundary contracts, evaluation methodology, and roadmap (Chinese).
-- [GLOSSARY.md](GLOSSARY.md) — Domain terminology and state definitions.
-- [docs/adr/](docs/adr/) — Architecture Decision Records covering immutable runs, synthetic bare commits, stateless Responses history, tool-minted evidence, and two-stage verification.
-
----
-
 ## Quick Start
 
 ### Prerequisites

@@ -19,14 +19,6 @@ Repo Research Agent 通过**无 checkout 裸仓只读引擎**读取锁定 commit
 
 ---
 
-## 架构与设计文档
-
-- [DESIGN_SPEC.md](DESIGN_SPEC.md) — 完整架构设计、核心边界契约、评测口径与演进路线。
-- [GLOSSARY.md](GLOSSARY.md) — 项目领域术语与状态定义。
-- [docs/adr/](docs/adr/) — 架构决策记录（不可变 Run、本地快照合成裸提交、无状态 Responses 历史、工具铸造证据、两阶段核验）。
-
----
-
 ## 快速开始
 
 ### 环境要求
