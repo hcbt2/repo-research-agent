@@ -1,0 +1,26 @@
+{
+  "case_id": "semantic-werkzeug-default",
+  "title": "Werkzeug debugger availability versus default",
+  "timeout_ms": 180000,
+  "research": {
+    "goal": "Compare the production function's default to the presence of a debugger wrapper in its implementation. Cite narrow production source ranges and avoid inferring behavior from an isolated example.",
+    "repositories": [
+      {
+        "repo_identity": "pallets/werkzeug",
+        "ref": "6389612fd1ee1bd93579eed5026e8fd471d04abd",
+        "depth": "DEEP"
+      }
+    ],
+    "rubric": [
+      "debugger-off-by-default",
+      "wrapper-means-enabled"
+    ],
+    "budget_micro": 25000,
+    "verify_floor_micro": 3500,
+    "synthesize_floor_micro": 3500,
+    "token_limit": 150000,
+    "max_deep_turns": 12,
+    "soft_token_limit": 9500,
+    "hard_token_limit": 24000
+  }
+}

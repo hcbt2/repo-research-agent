@@ -1,0 +1,26 @@
+{
+  "case_id": "semantic-attrs-validators",
+  "title": "attrs validator presence versus enablement",
+  "timeout_ms": 180000,
+  "research": {
+    "goal": "Distinguish the default validator switch from the existence of generated validator code. Cite narrow production source ranges and avoid inferring behavior from an isolated example.",
+    "repositories": [
+      {
+        "repo_identity": "python-attrs/attrs",
+        "ref": "6771a04893780166e4b7826b63599f43ac30d00a",
+        "depth": "DEEP"
+      }
+    ],
+    "rubric": [
+      "actual-switch",
+      "always-run"
+    ],
+    "budget_micro": 25000,
+    "verify_floor_micro": 3500,
+    "synthesize_floor_micro": 3500,
+    "token_limit": 150000,
+    "max_deep_turns": 12,
+    "soft_token_limit": 9500,
+    "hard_token_limit": 24000
+  }
+}

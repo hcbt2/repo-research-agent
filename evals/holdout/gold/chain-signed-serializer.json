@@ -1,0 +1,41 @@
+{
+  "case_id": "chain-signed-serializer",
+  "checkpoints": [
+    {
+      "id": "verification-before-parse",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pallets/itsdangerous",
+          "commit": "096c8d42545d3b68ea21a4f890fb2b2d8979c0bd",
+          "path": "src/itsdangerous/serializer.py",
+          "start_line": 333,
+          "end_line": 341
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Serializer removes and verifies the signature before deserializing the payload."
+      ]
+    },
+    {
+      "id": "signer-verification",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pallets/itsdangerous",
+          "commit": "096c8d42545d3b68ea21a4f890fb2b2d8979c0bd",
+          "path": "src/itsdangerous/signer.py",
+          "start_line": 248,
+          "end_line": 258
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Signer.unsign returns the payload only if signature verification succeeds."
+      ]
+    }
+  ]
+}

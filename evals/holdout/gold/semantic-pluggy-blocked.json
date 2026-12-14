@@ -1,0 +1,41 @@
+{
+  "case_id": "semantic-pluggy-blocked",
+  "checkpoints": [
+    {
+      "id": "blocked-registration",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pytest-dev/pluggy",
+          "commit": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+          "path": "src/pluggy/_manager.py",
+          "start_line": 136,
+          "end_line": 141
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Pluggy can refuse registration for a blocked plugin name."
+      ]
+    },
+    {
+      "id": "definition-is-registration",
+      "truth": "CONTRADICTED",
+      "references": [
+        {
+          "repository": "pytest-dev/pluggy",
+          "commit": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+          "path": "src/pluggy/_manager.py",
+          "start_line": 136,
+          "end_line": 141
+        }
+      ],
+      "critical": false,
+      "baseline": false,
+      "assertions": [
+        "Defining valid hook implementations guarantees registration."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+{
+  "model": "deepseek-flash",
+  "price_book": {
+    "version": "deepseek-flash-usd-peak-2026-12-07",
+    "p_hit": 6000,
+    "p_miss": 300000,
+    "p_out": 1200000
+  },
+  "complete": true,
+  "spent_micro": 11791,
+  "unknown_usage_count": 0,
+  "scenarios": {
+    "append": {
+      "rounds": [
+        {
+          "phase": "baseline",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 0,
+          "miss_tokens": 8171,
+          "output_tokens": 80,
+          "spent_micro": 2548,
+          "cache_hit_rate": 0.0
+        },
+        {
+          "phase": "append",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 7936,
+          "miss_tokens": 244,
+          "output_tokens": 128,
+          "spent_micro": 275,
+          "cache_hit_rate": 0.9701711491442543
+        }
+      ]
+    },
+    "rewrite": {
+      "rounds": [
+        {
+          "phase": "baseline",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 0,
+          "miss_tokens": 8171,
+          "output_tokens": 123,
+          "spent_micro": 2599,
+          "cache_hit_rate": 0.0
+        },
+        {
+          "phase": "rewrite",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 0,
+          "miss_tokens": 8181,
+          "output_tokens": 128,
+          "spent_micro": 2608,
+          "cache_hit_rate": 0.0
+        }
+      ]
+    },
+    "reset": {
+      "first_reheat": {
+        "phase": "reheat",
+        "attempt_id": "34f5aabe68f44fb99cd3c0dc02dd1c28",
+        "eval_case_id": "holdout_cache_control",
+        "harness_id": "internal",
+        "upstream_path": "responses",
+        "transport_protocol": "responses",
+        "protocol_note": null,
+        "price_book": {
+          "version": "deepseek-flash-usd-peak-2026-12-07",
+          "p_hit": 6000,
+          "p_miss": 300000,
+          "p_out": 1200000
+        },
+        "status_code": 200,
+        "usage_known": true,
+        "protocol_request": {
+          "model": "deepseek-flash",
+          "stream": true,
+          "request_parsed": true,
+          "tools_present": true,
+          "previous_response_id": null,
+          "input": [
+            "ba0e42d10c16d2edfb43085d23e50524033f1850209ce457632a5e5fd2aa550e",
+            "e832faf63aa940e7ebb8dc13b345037411c8456cc64033253a6143945d8bed71",
+            "cb1df9814fd9534d0955a6ae8b97350436b5edc259af9bdbe10045fea11b93a9",
+            "aac3dfc9b97f87d27a03ee14d6647e9f1d708fe8e914aad01e97b402138c2b3a",
+            "07e0bd276d05fa2a6a7f4dd27ad1920e89a956ffdb342e72b1c3b1f623d71a73"
+          ],
+          "tool_outputs": [
+            "ba5ae3c761983be193a7c404c1c0272f1f0155d609c1d2a604c97b1ae67e795e"
+          ],
+          "assistant_item_positions": [],
+          "checkpoint_request": false,
+          "snapshot": null,
+          "checkpoint_epoch": null
+        },
+        "hit_tokens": 0,
+        "miss_tokens": 2640,
+        "output_tokens": 128,
+        "reasoning_tokens": 128,
+        "spent_micro": 946,
+        "error": null,
+        "protocol_response": {
+          "response_id": "a9239c8693b7c59394cad0dde63abebfb1cc4270a17e6de5d425e2fe7c4576c7",
+          "completed": false,
+          "reported_model": "deepseek-flash",
+          "reported_effort": null,
+          "tool_calls": [],
+          "output": [
+            "f7052d4728fae8e4aaba35d5d9231ff3a3c3b8944e6b2e07c643cdaf67c4f3d0"
+          ],
+          "stream_tool_call": false,
+          "compaction_items": []
+        },
+        "cache_hit_rate": 0.0,
+        "hit_rate_delta": 0.0,
+        "request_error": null
+      },
+      "rounds": [
+        {
+          "phase": "baseline",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 0,
+          "miss_tokens": 8171,
+          "output_tokens": 108,
+          "spent_micro": 2581,
+          "cache_hit_rate": 0.0
+        },
+        {
+          "phase": "reheat",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 0,
+          "miss_tokens": 2640,
+          "output_tokens": 128,
+          "spent_micro": 946,
+          "cache_hit_rate": 0.0
+        },
+        {
+          "phase": "follow_up",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 2432,
+          "miss_tokens": 217,
+          "output_tokens": 128,
+          "spent_micro": 234,
+          "cache_hit_rate": 0.918082295205738
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "case_id": "semantic-pluggy-blocked",
+  "title": "A blocked Pluggy implementation remains present but inactive",
+  "timeout_ms": 180000,
+  "research": {
+    "goal": "Decide whether a plugin with valid hooks can still remain inactive when its name was blocked. Cite narrow production source ranges and avoid inferring behavior from an isolated example.",
+    "repositories": [
+      {
+        "repo_identity": "pytest-dev/pluggy",
+        "ref": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+        "depth": "DEEP"
+      }
+    ],
+    "rubric": [
+      "blocked-registration",
+      "definition-is-registration"
+    ],
+    "budget_micro": 25000,
+    "verify_floor_micro": 3500,
+    "synthesize_floor_micro": 3500,
+    "token_limit": 150000,
+    "max_deep_turns": 12,
+    "soft_token_limit": 9500,
+    "hard_token_limit": 24000
+  }
+}

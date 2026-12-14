@@ -1,0 +1,48 @@
+{
+  "case_id": "semantic-flask-testing",
+  "checkpoints": [
+    {
+      "id": "actual-default",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pallets/flask",
+          "commit": "ab8149664182b662453a563161aa89013c806dc9",
+          "path": "src/flask/app.py",
+          "start_line": 178,
+          "end_line": 183
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Flask defaults TESTING to False."
+      ]
+    },
+    {
+      "id": "fixture-as-default",
+      "truth": "CONTRADICTED",
+      "references": [
+        {
+          "repository": "pallets/flask",
+          "commit": "ab8149664182b662453a563161aa89013c806dc9",
+          "path": "src/flask/app.py",
+          "start_line": 178,
+          "end_line": 183
+        },
+        {
+          "repository": "pallets/flask",
+          "commit": "ab8149664182b662453a563161aa89013c806dc9",
+          "path": "tests/conftest.py",
+          "start_line": 47,
+          "end_line": 52
+        }
+      ],
+      "critical": false,
+      "baseline": false,
+      "assertions": [
+        "Flask enables TESTING by default."
+      ]
+    }
+  ]
+}

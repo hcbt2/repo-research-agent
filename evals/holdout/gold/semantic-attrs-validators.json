@@ -1,0 +1,41 @@
+{
+  "case_id": "semantic-attrs-validators",
+  "checkpoints": [
+    {
+      "id": "actual-switch",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "python-attrs/attrs",
+          "commit": "6771a04893780166e4b7826b63599f43ac30d00a",
+          "path": "src/attr/_config.py",
+          "start_line": 5,
+          "end_line": 22
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "attrs exposes a runtime switch to disable validators."
+      ]
+    },
+    {
+      "id": "always-run",
+      "truth": "CONTRADICTED",
+      "references": [
+        {
+          "repository": "python-attrs/attrs",
+          "commit": "6771a04893780166e4b7826b63599f43ac30d00a",
+          "path": "src/attr/_make.py",
+          "start_line": 1783,
+          "end_line": 1786
+        }
+      ],
+      "critical": false,
+      "baseline": false,
+      "assertions": [
+        "attrs validators always run regardless of configuration."
+      ]
+    }
+  ]
+}

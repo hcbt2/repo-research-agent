@@ -1,0 +1,26 @@
+{
+  "case_id": "chain-signed-serializer",
+  "title": "itsdangerous verification and deserialization",
+  "timeout_ms": 180000,
+  "research": {
+    "goal": "Follow Serializer.loads to the signer and then to payload decoding without executing a verifier. Cite narrow production source ranges and avoid inferring behavior from an isolated example.",
+    "repositories": [
+      {
+        "repo_identity": "pallets/itsdangerous",
+        "ref": "096c8d42545d3b68ea21a4f890fb2b2d8979c0bd",
+        "depth": "DEEP"
+      }
+    ],
+    "rubric": [
+      "verification-before-parse",
+      "signer-verification"
+    ],
+    "budget_micro": 25000,
+    "verify_floor_micro": 3500,
+    "synthesize_floor_micro": 3500,
+    "token_limit": 150000,
+    "max_deep_turns": 12,
+    "soft_token_limit": 9500,
+    "hard_token_limit": 24000
+  }
+}

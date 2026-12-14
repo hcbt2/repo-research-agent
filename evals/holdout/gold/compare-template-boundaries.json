@@ -1,0 +1,41 @@
+{
+  "case_id": "compare-template-boundaries",
+  "checkpoints": [
+    {
+      "id": "environment-owner",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pallets/flask",
+          "commit": "ab8149664182b662453a563161aa89013c806dc9",
+          "path": "src/flask/app.py",
+          "start_line": 405,
+          "end_line": 412
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Flask constructs the Jinja environment using its configured class."
+      ]
+    },
+    {
+      "id": "template-loader",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pallets/jinja",
+          "commit": "877f6e51be8e1765b06d911cfaa9033775f051d1",
+          "path": "src/jinja2/environment.py",
+          "start_line": 969,
+          "end_line": 982
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Jinja delegates template loading to the configured loader."
+      ]
+    }
+  ]
+}

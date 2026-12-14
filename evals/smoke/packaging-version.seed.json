@@ -1,0 +1,19 @@
+{
+  "case_id": "packaging-version",
+  "checkpoints": [
+    {
+      "id": "version-validation",
+      "truth": "SUPPORTED",
+      "assertions": ["Version raises InvalidVersion when the input fails its version pattern."],
+      "anchors": [
+        {
+          "repository": "pypa/packaging",
+          "commit": "d8e3b31b734926ebbcaff654279f6855a73e052f",
+          "path": "src/packaging/version.py",
+          "first": "match = self._regex.search(version)",
+          "last": "raise InvalidVersion(f\"Invalid version: {version!r}\")"
+        }
+      ]
+    }
+  ]
+}

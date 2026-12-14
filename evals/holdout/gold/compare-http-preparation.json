@@ -1,0 +1,41 @@
+{
+  "case_id": "compare-http-preparation",
+  "checkpoints": [
+    {
+      "id": "session-defaults",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "psf/requests",
+          "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+          "path": "src/requests/sessions.py",
+          "start_line": 490,
+          "end_line": 496
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Requests merges request headers and parameters with session defaults."
+      ]
+    },
+    {
+      "id": "method-encoding",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "urllib3/urllib3",
+          "commit": "2458bfcd3dacdf6c196e98d077fc6bb02a5fc1df",
+          "path": "src/urllib3/_request_methods.py",
+          "start_line": 134,
+          "end_line": 146
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "urllib3 selects URL or body encoding using the HTTP method."
+      ]
+    }
+  ]
+}

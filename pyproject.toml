@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling>=1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "repo-research"
+version = "0.1.0"
+description = "Research GitHub repositories and produce source-cited findings with metered model usage."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.13,<3.14"
+keywords = ["repository research", "source citations", "GitHub", "LLM agents", "evaluation"]
+classifiers = [
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Documentation",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = ["fastapi", "httpx", "pydantic>=2", "uvicorn"]
+
+[project.optional-dependencies]
+test = ["pytest", "pytest-asyncio"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"

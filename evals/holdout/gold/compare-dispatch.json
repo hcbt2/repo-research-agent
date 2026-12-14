@@ -1,0 +1,41 @@
+{
+  "case_id": "compare-dispatch",
+  "checkpoints": [
+    {
+      "id": "command-callback",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pallets/click",
+          "commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
+          "path": "src/click/core.py",
+          "start_line": 1429,
+          "end_line": 1434
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Click supplies parsed context parameters to its command callback."
+      ]
+    },
+    {
+      "id": "hook-dispatch",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pytest-dev/pluggy",
+          "commit": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+          "path": "src/pluggy/_hooks.py",
+          "start_line": 508,
+          "end_line": 513
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Pluggy passes a copy of the hook implementation list into its execution callback."
+      ]
+    }
+  ]
+}

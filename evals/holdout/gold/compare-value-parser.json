@@ -1,0 +1,41 @@
+{
+  "case_id": "compare-value-parser",
+  "checkpoints": [
+    {
+      "id": "comparison-key",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pypa/packaging",
+          "commit": "d8e3b31b734926ebbcaff654279f6855a73e052f",
+          "path": "src/packaging/version.py",
+          "start_line": 207,
+          "end_line": 224
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Packaging builds a comparison key from the parsed version components."
+      ]
+    },
+    {
+      "id": "parser-delegation",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "sdispater/tomlkit",
+          "commit": "e6e5d3803ba2942c5e19e3c083d289009c27338c",
+          "path": "tomlkit/api.py",
+          "start_line": 87,
+          "end_line": 91
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "TOMLKit delegates parsing to Parser.parse."
+      ]
+    }
+  ]
+}

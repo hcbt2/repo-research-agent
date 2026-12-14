@@ -1,0 +1,55 @@
+{
+  "case_id": "review-requests-rename",
+  "checkpoints": [
+    {
+      "id": "current-hook-path",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "psf/requests",
+          "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+          "path": "src/requests/hooks.py",
+          "start_line": 15,
+          "end_line": 19
+        },
+        {
+          "repository": "psf/requests",
+          "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+          "path": "setup.py",
+          "start_line": 94,
+          "end_line": 97
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Requests now stores its hook definitions in src/requests/hooks.py."
+      ]
+    },
+    {
+      "id": "stale-hook-path",
+      "truth": "CONTRADICTED",
+      "references": [
+        {
+          "repository": "psf/requests",
+          "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+          "path": "src/requests/hooks.py",
+          "start_line": 15,
+          "end_line": 19
+        },
+        {
+          "repository": "psf/requests",
+          "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+          "path": "setup.py",
+          "start_line": 94,
+          "end_line": 97
+        }
+      ],
+      "critical": false,
+      "baseline": true,
+      "assertions": [
+        "The tracked Requests hook implementation is requests/hooks.py."
+      ]
+    }
+  ]
+}

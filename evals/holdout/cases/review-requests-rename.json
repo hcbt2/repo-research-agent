@@ -1,0 +1,26 @@
+{
+  "case_id": "review-requests-rename",
+  "title": "Requests moves unchanged hooks under src",
+  "timeout_ms": 180000,
+  "research": {
+    "goal": "Locate the tracked hook implementation path in this commit and confirm the configured package layout. Cite narrow production source ranges and avoid inferring behavior from an isolated example.",
+    "repositories": [
+      {
+        "repo_identity": "psf/requests",
+        "ref": "0e322af87745eff34caffe4df68456ebc20d9068",
+        "depth": "DEEP"
+      }
+    ],
+    "rubric": [
+      "current-hook-path",
+      "stale-hook-path"
+    ],
+    "budget_micro": 25000,
+    "verify_floor_micro": 3500,
+    "synthesize_floor_micro": 3500,
+    "token_limit": 150000,
+    "max_deep_turns": 12,
+    "soft_token_limit": 9500,
+    "hard_token_limit": 24000
+  }
+}

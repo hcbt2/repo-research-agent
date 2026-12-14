@@ -1,0 +1,18 @@
+{
+  "case_id": "click-context",
+  "title": "Click 8.1.7 command callback dispatch",
+  "research": {
+    "goal": "This transport smoke uses preselected evidence. First use read on src/click/core.py line 1434 only, then register one LOCAL claim using its evidence ID and finish. The claim should describe how the registered callback receives parsed context parameters. During Skim leave claims empty if the supplied files do not contain that implementation.",
+    "repositories": [
+      {"repo_identity": "pallets/click", "ref": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097", "depth": "DEEP"}
+    ],
+    "rubric": ["callback-dispatch"],
+    "budget_micro": 30000,
+    "verify_floor_micro": 5000,
+    "synthesize_floor_micro": 5000,
+    "token_limit": 150000,
+    "max_deep_turns": 12,
+    "soft_token_limit": 10000,
+    "hard_token_limit": 26000
+  }
+}

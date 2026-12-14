@@ -1,0 +1,66 @@
+{
+  "case_id": "review-flask-entry",
+  "checkpoints": [
+    {
+      "id": "launcher-still-delegates",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pallets/flask",
+          "commit": "8728c3e4cd4e929a4327d917acd4b96c75f963d0",
+          "path": "src/flask/__main__.py",
+          "start_line": 1,
+          "end_line": 3
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "python -m flask still delegates to flask.cli.main."
+      ]
+    },
+    {
+      "id": "flask-env-removed",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pallets/flask",
+          "commit": "8728c3e4cd4e929a4327d917acd4b96c75f963d0",
+          "path": "CHANGES.rst",
+          "start_line": 14,
+          "end_line": 15
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Flask no longer uses FLASK_ENV to select the application environment."
+      ]
+    },
+    {
+      "id": "stale-launcher-assumption",
+      "truth": "CONTRADICTED",
+      "references": [
+        {
+          "repository": "pallets/flask",
+          "commit": "8728c3e4cd4e929a4327d917acd4b96c75f963d0",
+          "path": "src/flask/__main__.py",
+          "start_line": 1,
+          "end_line": 3
+        },
+        {
+          "repository": "pallets/flask",
+          "commit": "8728c3e4cd4e929a4327d917acd4b96c75f963d0",
+          "path": "CHANGES.rst",
+          "start_line": 14,
+          "end_line": 15
+        }
+      ],
+      "critical": false,
+      "baseline": true,
+      "assertions": [
+        "The flask CLI still applies FLASK_ENV to set the application environment."
+      ]
+    }
+  ]
+}

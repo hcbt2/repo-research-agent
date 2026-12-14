@@ -1,0 +1,48 @@
+{
+  "case_id": "semantic-werkzeug-default",
+  "checkpoints": [
+    {
+      "id": "debugger-off-by-default",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pallets/werkzeug",
+          "commit": "6389612fd1ee1bd93579eed5026e8fd471d04abd",
+          "path": "src/werkzeug/serving.py",
+          "start_line": 963,
+          "end_line": 968
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Werkzeug run_simple leaves the debugger disabled by default."
+      ]
+    },
+    {
+      "id": "wrapper-means-enabled",
+      "truth": "CONTRADICTED",
+      "references": [
+        {
+          "repository": "pallets/werkzeug",
+          "commit": "6389612fd1ee1bd93579eed5026e8fd471d04abd",
+          "path": "src/werkzeug/serving.py",
+          "start_line": 963,
+          "end_line": 968
+        },
+        {
+          "repository": "pallets/werkzeug",
+          "commit": "6389612fd1ee1bd93579eed5026e8fd471d04abd",
+          "path": "src/werkzeug/serving.py",
+          "start_line": 1080,
+          "end_line": 1085
+        }
+      ],
+      "critical": false,
+      "baseline": false,
+      "assertions": [
+        "The debugger wrapper is enabled by default."
+      ]
+    }
+  ]
+}

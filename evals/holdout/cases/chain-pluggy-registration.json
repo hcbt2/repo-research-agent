@@ -1,0 +1,26 @@
+{
+  "case_id": "chain-pluggy-registration",
+  "title": "Pluggy implementation registration and dispatch",
+  "timeout_ms": 180000,
+  "research": {
+    "goal": "Trace hook specification verification, registration, and later invocation. Cite narrow production source ranges and avoid inferring behavior from an isolated example.",
+    "repositories": [
+      {
+        "repo_identity": "pytest-dev/pluggy",
+        "ref": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+        "depth": "DEEP"
+      }
+    ],
+    "rubric": [
+      "verify-before-add",
+      "runtime-dispatch"
+    ],
+    "budget_micro": 25000,
+    "verify_floor_micro": 3500,
+    "synthesize_floor_micro": 3500,
+    "token_limit": 150000,
+    "max_deep_turns": 12,
+    "soft_token_limit": 9500,
+    "hard_token_limit": 24000
+  }
+}

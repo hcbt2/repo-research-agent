@@ -1,0 +1,23 @@
+{
+  "case_id": "packaging-version",
+  "checkpoints": [
+    {
+      "id": "version-validation",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pypa/packaging",
+          "commit": "d8e3b31b734926ebbcaff654279f6855a73e052f",
+          "path": "src/packaging/version.py",
+          "start_line": 200,
+          "end_line": 202
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Version raises InvalidVersion when the input fails its version pattern."
+      ]
+    }
+  ]
+}

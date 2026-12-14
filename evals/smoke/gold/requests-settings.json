@@ -1,0 +1,23 @@
+{
+  "case_id": "requests-settings",
+  "checkpoints": [
+    {
+      "id": "request-precedence",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "psf/requests",
+          "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+          "path": "src/requests/sessions.py",
+          "start_line": 79,
+          "end_line": 80
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Request-level mapping values override same-key session defaults."
+      ]
+    }
+  ]
+}

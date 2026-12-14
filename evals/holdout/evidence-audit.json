@@ -1,0 +1,516 @@
+{
+  "references": [
+    {
+      "repository": "agronholm/anyio",
+      "commit": "c967f5c644b4e535af4cb230d9bcb8be06e2559f",
+      "path": "pyproject.toml",
+      "start_line": 6,
+      "end_line": 6,
+      "sha256": "7e13ebc3811052ab6e6816cd794e2a7df89bfe7e1a319ebb5323d6aee65eb700"
+    },
+    {
+      "repository": "agronholm/anyio",
+      "commit": "c967f5c644b4e535af4cb230d9bcb8be06e2559f",
+      "path": "pyproject.toml",
+      "start_line": 28,
+      "end_line": 28,
+      "sha256": "b39435a2385099555a254e3a60b454fea07ce07dfc91bd52c82a1b912f269d61"
+    },
+    {
+      "repository": "pallets/click",
+      "commit": "219206a18666624072fdbb803901e5eb7ce575a1",
+      "path": "pyproject.toml",
+      "start_line": 14,
+      "end_line": 18,
+      "sha256": "9c87b493db433a32b374cf2e400b47146492cdb4c62bbdac3c4f3f4ddb8178c0"
+    },
+    {
+      "repository": "pallets/click",
+      "commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
+      "path": "setup.cfg",
+      "start_line": 30,
+      "end_line": 30,
+      "sha256": "9de15947ed6ca0c7e0c4baf1ef51816742f529214a42212f61c9bd7c28057972"
+    },
+    {
+      "repository": "pallets/click",
+      "commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
+      "path": "setup.py",
+      "start_line": 1,
+      "end_line": 1,
+      "sha256": "0ef0b6d7cd25cd93397d9d23b62a450f2c49c120d59477bb37a46649a4e23444"
+    },
+    {
+      "repository": "pallets/click",
+      "commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
+      "path": "src/click/core.py",
+      "start_line": 1429,
+      "end_line": 1434,
+      "sha256": "dc0244e4a709c56d2da424d59c246f7802bb4cc16d90295b2811f15f1c75c45f"
+    },
+    {
+      "repository": "pallets/flask",
+      "commit": "8728c3e4cd4e929a4327d917acd4b96c75f963d0",
+      "path": "CHANGES.rst",
+      "start_line": 14,
+      "end_line": 15,
+      "sha256": "35bf5335d914de346ffe20272cd9305976f25e54e50f710bc0237206c092008e"
+    },
+    {
+      "repository": "pallets/flask",
+      "commit": "8728c3e4cd4e929a4327d917acd4b96c75f963d0",
+      "path": "pyproject.toml",
+      "start_line": 21,
+      "end_line": 25,
+      "sha256": "129b358f906c9fa26c1d68aa486616b7f39cd38f8c6f15b440ced9b0ec8c4ee6"
+    },
+    {
+      "repository": "pallets/flask",
+      "commit": "8728c3e4cd4e929a4327d917acd4b96c75f963d0",
+      "path": "src/flask/__main__.py",
+      "start_line": 1,
+      "end_line": 3,
+      "sha256": "6d8b7d7846a845059d7a3107143f11131f63c5511d669b44085b15ec5e3d2279"
+    },
+    {
+      "repository": "pallets/flask",
+      "commit": "ab8149664182b662453a563161aa89013c806dc9",
+      "path": "pyproject.toml",
+      "start_line": 22,
+      "end_line": 22,
+      "sha256": "4f8813c43213d760f4db6c1955b4c08ce41592a1f91cc219ed11906504936932"
+    },
+    {
+      "repository": "pallets/flask",
+      "commit": "ab8149664182b662453a563161aa89013c806dc9",
+      "path": "pyproject.toml",
+      "start_line": 48,
+      "end_line": 48,
+      "sha256": "2b19a253a100d86f6414ef1f56fbfadffc9f77a48259500f7cf22139fe74e5e5"
+    },
+    {
+      "repository": "pallets/flask",
+      "commit": "ab8149664182b662453a563161aa89013c806dc9",
+      "path": "src/flask/app.py",
+      "start_line": 178,
+      "end_line": 183,
+      "sha256": "1ec276c5da7458f79299077eeb4de0932b07f5a98d78b2d93e700070eacdfa2a"
+    },
+    {
+      "repository": "pallets/flask",
+      "commit": "ab8149664182b662453a563161aa89013c806dc9",
+      "path": "src/flask/app.py",
+      "start_line": 405,
+      "end_line": 412,
+      "sha256": "aee6a0c0755819766baf619706dbef127ea8239a53a073db58546699d0776922"
+    },
+    {
+      "repository": "pallets/flask",
+      "commit": "ab8149664182b662453a563161aa89013c806dc9",
+      "path": "src/flask/app.py",
+      "start_line": 898,
+      "end_line": 902,
+      "sha256": "32cc3930f15b8aff7406b3a561a77fcb77e6124492ce417d0b26695b66995a08"
+    },
+    {
+      "repository": "pallets/flask",
+      "commit": "ab8149664182b662453a563161aa89013c806dc9",
+      "path": "src/flask/app.py",
+      "start_line": 915,
+      "end_line": 918,
+      "sha256": "74f84671cf30520d3e829a7d7f8ac5a68dcd90a63a6ca55e364a255cda087438"
+    },
+    {
+      "repository": "pallets/flask",
+      "commit": "ab8149664182b662453a563161aa89013c806dc9",
+      "path": "tests/conftest.py",
+      "start_line": 47,
+      "end_line": 52,
+      "sha256": "4e33b3d27e23f993c9df15906961459c1ab9690aac92c655883324a8a3a10659"
+    },
+    {
+      "repository": "pallets/itsdangerous",
+      "commit": "096c8d42545d3b68ea21a4f890fb2b2d8979c0bd",
+      "path": "pyproject.toml",
+      "start_line": 16,
+      "end_line": 16,
+      "sha256": "e348048f281c7ad2fa43b7cd21fdc4a75c26440b039e1e92fd617087a55f8caa"
+    },
+    {
+      "repository": "pallets/itsdangerous",
+      "commit": "096c8d42545d3b68ea21a4f890fb2b2d8979c0bd",
+      "path": "pyproject.toml",
+      "start_line": 27,
+      "end_line": 27,
+      "sha256": "2b19a253a100d86f6414ef1f56fbfadffc9f77a48259500f7cf22139fe74e5e5"
+    },
+    {
+      "repository": "pallets/itsdangerous",
+      "commit": "096c8d42545d3b68ea21a4f890fb2b2d8979c0bd",
+      "path": "src/itsdangerous/serializer.py",
+      "start_line": 333,
+      "end_line": 341,
+      "sha256": "dece120f96677a5e00ebebf1b3dd296fddcf0d3fe6c932f67d310dfa48176290"
+    },
+    {
+      "repository": "pallets/itsdangerous",
+      "commit": "096c8d42545d3b68ea21a4f890fb2b2d8979c0bd",
+      "path": "src/itsdangerous/signer.py",
+      "start_line": 248,
+      "end_line": 258,
+      "sha256": "122cf529930b4e10525d006923e1adb95785e676c8b4f3c371a512af71130055"
+    },
+    {
+      "repository": "pallets/jinja",
+      "commit": "877f6e51be8e1765b06d911cfaa9033775f051d1",
+      "path": "pyproject.toml",
+      "start_line": 18,
+      "end_line": 18,
+      "sha256": "af37335130399b997a86eee5a67fdb8c4442b4468499d90221c11a8ccc4ab8e6"
+    },
+    {
+      "repository": "pallets/jinja",
+      "commit": "877f6e51be8e1765b06d911cfaa9033775f051d1",
+      "path": "pyproject.toml",
+      "start_line": 37,
+      "end_line": 37,
+      "sha256": "2b19a253a100d86f6414ef1f56fbfadffc9f77a48259500f7cf22139fe74e5e5"
+    },
+    {
+      "repository": "pallets/jinja",
+      "commit": "877f6e51be8e1765b06d911cfaa9033775f051d1",
+      "path": "src/jinja2/environment.py",
+      "start_line": 969,
+      "end_line": 982,
+      "sha256": "12078c64a1d7369d8fad290370cb7653686b31d11bd1b174c53cdb81905bd640"
+    },
+    {
+      "repository": "pallets/jinja",
+      "commit": "877f6e51be8e1765b06d911cfaa9033775f051d1",
+      "path": "src/jinja2/loaders.py",
+      "start_line": 126,
+      "end_line": 143,
+      "sha256": "186997509d57770e89f2ef201efd54731dff8e5bbe39b9443230dd9b12f6d31f"
+    },
+    {
+      "repository": "pallets/markupsafe",
+      "commit": "28ace20b140d15c083e1cbc163ee6b7778ba098c",
+      "path": "pyproject.toml",
+      "start_line": 19,
+      "end_line": 19,
+      "sha256": "4f8813c43213d760f4db6c1955b4c08ce41592a1f91cc219ed11906504936932"
+    },
+    {
+      "repository": "pallets/markupsafe",
+      "commit": "28ace20b140d15c083e1cbc163ee6b7778ba098c",
+      "path": "pyproject.toml",
+      "start_line": 30,
+      "end_line": 30,
+      "sha256": "7e13ebc3811052ab6e6816cd794e2a7df89bfe7e1a319ebb5323d6aee65eb700"
+    },
+    {
+      "repository": "pallets/werkzeug",
+      "commit": "6389612fd1ee1bd93579eed5026e8fd471d04abd",
+      "path": "pyproject.toml",
+      "start_line": 22,
+      "end_line": 22,
+      "sha256": "4f8813c43213d760f4db6c1955b4c08ce41592a1f91cc219ed11906504936932"
+    },
+    {
+      "repository": "pallets/werkzeug",
+      "commit": "6389612fd1ee1bd93579eed5026e8fd471d04abd",
+      "path": "pyproject.toml",
+      "start_line": 40,
+      "end_line": 40,
+      "sha256": "2b19a253a100d86f6414ef1f56fbfadffc9f77a48259500f7cf22139fe74e5e5"
+    },
+    {
+      "repository": "pallets/werkzeug",
+      "commit": "6389612fd1ee1bd93579eed5026e8fd471d04abd",
+      "path": "src/werkzeug/serving.py",
+      "start_line": 963,
+      "end_line": 968,
+      "sha256": "c5a98fe52efb11bd19285903a62047c6d759a80d14c98f42c9b5664d7347fe34"
+    },
+    {
+      "repository": "pallets/werkzeug",
+      "commit": "6389612fd1ee1bd93579eed5026e8fd471d04abd",
+      "path": "src/werkzeug/serving.py",
+      "start_line": 1080,
+      "end_line": 1085,
+      "sha256": "b20147d7a26660bbaa774ecd807ae639f95af9c975d91796ca1374dcb64cda75"
+    },
+    {
+      "repository": "psf/black",
+      "commit": "1b2427a2b785cc4aac97c19bb4b9a0de063f9547",
+      "path": "README.md",
+      "start_line": 40,
+      "end_line": 43,
+      "sha256": "a220360b288487df36d66f3671c9bf1fba16c2b4f3db35df92a82f9ae5e178e8"
+    },
+    {
+      "repository": "psf/black",
+      "commit": "1b2427a2b785cc4aac97c19bb4b9a0de063f9547",
+      "path": "pyproject.toml",
+      "start_line": 31,
+      "end_line": 31,
+      "sha256": "e95e601f07c867de86bd2a3b6998f8b2ce0b27206de417a3f264b7b3da987171"
+    },
+    {
+      "repository": "psf/black",
+      "commit": "1b2427a2b785cc4aac97c19bb4b9a0de063f9547",
+      "path": "pyproject.toml",
+      "start_line": 35,
+      "end_line": 39,
+      "sha256": "97c7f49a9c5ed87f4433a8b413be6f3a81274073dbaf91f0f6f635977d3c225a"
+    },
+    {
+      "repository": "psf/black",
+      "commit": "1b2427a2b785cc4aac97c19bb4b9a0de063f9547",
+      "path": "pyproject.toml",
+      "start_line": 37,
+      "end_line": 37,
+      "sha256": "4f8813c43213d760f4db6c1955b4c08ce41592a1f91cc219ed11906504936932"
+    },
+    {
+      "repository": "psf/requests",
+      "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+      "path": "setup.py",
+      "start_line": 6,
+      "end_line": 6,
+      "sha256": "0ef0b6d7cd25cd93397d9d23b62a450f2c49c120d59477bb37a46649a4e23444"
+    },
+    {
+      "repository": "psf/requests",
+      "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+      "path": "setup.py",
+      "start_line": 94,
+      "end_line": 97,
+      "sha256": "7d1f4961cfc8bfde5fdf16bd1fe6cf4c4e8ce1da4695a55c86443692f3cbd6b1"
+    },
+    {
+      "repository": "psf/requests",
+      "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+      "path": "setup.py",
+      "start_line": 97,
+      "end_line": 97,
+      "sha256": "aceacb5a05302322fe71b05ff9c2b6bffc929d7946712cb97ed16b2c0bdcf4fc"
+    },
+    {
+      "repository": "psf/requests",
+      "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+      "path": "src/requests/hooks.py",
+      "start_line": 15,
+      "end_line": 19,
+      "sha256": "cd53caa158eae018611eaa33eba2b7f8d2e66f8ba84a2a40ff9459926be3485a"
+    },
+    {
+      "repository": "psf/requests",
+      "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+      "path": "src/requests/sessions.py",
+      "start_line": 490,
+      "end_line": 496,
+      "sha256": "945cd45c9549cfad47e7824c5d44376768a6faa18765b8467816a17e6e6f574d"
+    },
+    {
+      "repository": "pycqa/pycodestyle",
+      "commit": "5cff01b3a8ea81961483b7ff885df66db6b44e4e",
+      "path": "setup.cfg",
+      "start_line": 32,
+      "end_line": 32,
+      "sha256": "5b5bda881e3715e7a066140af55c7ec57683c85e7b0960610e7b36b40a225e3f"
+    },
+    {
+      "repository": "pycqa/pycodestyle",
+      "commit": "5cff01b3a8ea81961483b7ff885df66db6b44e4e",
+      "path": "setup.py",
+      "start_line": 1,
+      "end_line": 1,
+      "sha256": "0ef0b6d7cd25cd93397d9d23b62a450f2c49c120d59477bb37a46649a4e23444"
+    },
+    {
+      "repository": "pycqa/pyflakes",
+      "commit": "881ed2f00255cb247577adad59d4f05122a5f87a",
+      "path": "setup.py",
+      "start_line": 7,
+      "end_line": 7,
+      "sha256": "b7b751af19b187e720e680bf21d695c2c000049bfff824b63c293fa9f7f4e9e5"
+    },
+    {
+      "repository": "pycqa/pyflakes",
+      "commit": "881ed2f00255cb247577adad59d4f05122a5f87a",
+      "path": "setup.py",
+      "start_line": 45,
+      "end_line": 45,
+      "sha256": "2e47a5f41b789fcdf5988b2d823e89c118eb37125219ee925c5364316955356d"
+    },
+    {
+      "repository": "pypa/packaging",
+      "commit": "d8e3b31b734926ebbcaff654279f6855a73e052f",
+      "path": "pyproject.toml",
+      "start_line": 3,
+      "end_line": 3,
+      "sha256": "2b19a253a100d86f6414ef1f56fbfadffc9f77a48259500f7cf22139fe74e5e5"
+    },
+    {
+      "repository": "pypa/packaging",
+      "commit": "d8e3b31b734926ebbcaff654279f6855a73e052f",
+      "path": "pyproject.toml",
+      "start_line": 11,
+      "end_line": 11,
+      "sha256": "e348048f281c7ad2fa43b7cd21fdc4a75c26440b039e1e92fd617087a55f8caa"
+    },
+    {
+      "repository": "pypa/packaging",
+      "commit": "d8e3b31b734926ebbcaff654279f6855a73e052f",
+      "path": "src/packaging/version.py",
+      "start_line": 207,
+      "end_line": 224,
+      "sha256": "5293d80d05d4a18c478d4318d5d11f8b95276aa91421a64dd12c8d27aed1f1d4"
+    },
+    {
+      "repository": "pytest-dev/pluggy",
+      "commit": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+      "path": "pyproject.toml",
+      "start_line": 7,
+      "end_line": 7,
+      "sha256": "7e13ebc3811052ab6e6816cd794e2a7df89bfe7e1a319ebb5323d6aee65eb700"
+    },
+    {
+      "repository": "pytest-dev/pluggy",
+      "commit": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+      "path": "setup.cfg",
+      "start_line": 33,
+      "end_line": 33,
+      "sha256": "5b5bda881e3715e7a066140af55c7ec57683c85e7b0960610e7b36b40a225e3f"
+    },
+    {
+      "repository": "pytest-dev/pluggy",
+      "commit": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+      "path": "src/pluggy/_hooks.py",
+      "start_line": 508,
+      "end_line": 513,
+      "sha256": "58feb1667cd6911494b77b129b5e5357692b5a47be81a3756662b52409c3f51e"
+    },
+    {
+      "repository": "pytest-dev/pluggy",
+      "commit": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+      "path": "src/pluggy/_manager.py",
+      "start_line": 136,
+      "end_line": 141,
+      "sha256": "4356ad18b116a304cf9db5274dc70787daf18b3296c734bca324e3e823f1224c"
+    },
+    {
+      "repository": "pytest-dev/pluggy",
+      "commit": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+      "path": "src/pluggy/_manager.py",
+      "start_line": 165,
+      "end_line": 170,
+      "sha256": "5da01c277e9043b8867708b6476c00c810b5a034cd06d5629de5be33218acfd9"
+    },
+    {
+      "repository": "pytest-dev/pytest",
+      "commit": "53f8b4e634c5066c4f797a87b20060edbb086240",
+      "path": "pyproject.toml",
+      "start_line": 2,
+      "end_line": 2,
+      "sha256": "7e13ebc3811052ab6e6816cd794e2a7df89bfe7e1a319ebb5323d6aee65eb700"
+    },
+    {
+      "repository": "pytest-dev/pytest",
+      "commit": "53f8b4e634c5066c4f797a87b20060edbb086240",
+      "path": "pyproject.toml",
+      "start_line": 26,
+      "end_line": 26,
+      "sha256": "e348048f281c7ad2fa43b7cd21fdc4a75c26440b039e1e92fd617087a55f8caa"
+    },
+    {
+      "repository": "python-attrs/attrs",
+      "commit": "6771a04893780166e4b7826b63599f43ac30d00a",
+      "path": "pyproject.toml",
+      "start_line": 5,
+      "end_line": 5,
+      "sha256": "e95e601f07c867de86bd2a3b6998f8b2ce0b27206de417a3f264b7b3da987171"
+    },
+    {
+      "repository": "python-attrs/attrs",
+      "commit": "6771a04893780166e4b7826b63599f43ac30d00a",
+      "path": "pyproject.toml",
+      "start_line": 12,
+      "end_line": 12,
+      "sha256": "af37335130399b997a86eee5a67fdb8c4442b4468499d90221c11a8ccc4ab8e6"
+    },
+    {
+      "repository": "python-attrs/attrs",
+      "commit": "6771a04893780166e4b7826b63599f43ac30d00a",
+      "path": "src/attr/_config.py",
+      "start_line": 5,
+      "end_line": 22,
+      "sha256": "768c9db5e7b3ab9c172349998212d0f9fcabeb056fc8635796f1ad4b18c45cf2"
+    },
+    {
+      "repository": "python-attrs/attrs",
+      "commit": "6771a04893780166e4b7826b63599f43ac30d00a",
+      "path": "src/attr/_make.py",
+      "start_line": 1783,
+      "end_line": 1786,
+      "sha256": "51633147811d3488f07c30f0e47bdf571cc0d070e5b49e01b40e1b70f2514eb7"
+    },
+    {
+      "repository": "sdispater/tomlkit",
+      "commit": "e6e5d3803ba2942c5e19e3c083d289009c27338c",
+      "path": "pyproject.toml",
+      "start_line": 24,
+      "end_line": 24,
+      "sha256": "e677a2a7bc3491d52ae5c893cbdcb19e3a5e47676d3550ff41b6aaec9e2278b8"
+    },
+    {
+      "repository": "sdispater/tomlkit",
+      "commit": "e6e5d3803ba2942c5e19e3c083d289009c27338c",
+      "path": "pyproject.toml",
+      "start_line": 59,
+      "end_line": 59,
+      "sha256": "313794b59e9c5e6511014ad3aa037d9735afba8050c66c5089e21e1ab25acd3a"
+    },
+    {
+      "repository": "sdispater/tomlkit",
+      "commit": "e6e5d3803ba2942c5e19e3c083d289009c27338c",
+      "path": "tomlkit/api.py",
+      "start_line": 87,
+      "end_line": 91,
+      "sha256": "7f9f7f84cc77e07f29e1cc635c9cb19dad708b32d7ab1cef733227916b59b5ef"
+    },
+    {
+      "repository": "sdispater/tomlkit",
+      "commit": "e6e5d3803ba2942c5e19e3c083d289009c27338c",
+      "path": "tomlkit/parser.py",
+      "start_line": 130,
+      "end_line": 145,
+      "sha256": "8b9c2d4cabb4fca4965ff7a915f67c2d49c6950e336224b21cc0859febde8f2f"
+    },
+    {
+      "repository": "urllib3/urllib3",
+      "commit": "2458bfcd3dacdf6c196e98d077fc6bb02a5fc1df",
+      "path": "pyproject.toml",
+      "start_line": 5,
+      "end_line": 5,
+      "sha256": "e95e601f07c867de86bd2a3b6998f8b2ce0b27206de417a3f264b7b3da987171"
+    },
+    {
+      "repository": "urllib3/urllib3",
+      "commit": "2458bfcd3dacdf6c196e98d077fc6bb02a5fc1df",
+      "path": "pyproject.toml",
+      "start_line": 39,
+      "end_line": 39,
+      "sha256": "e348048f281c7ad2fa43b7cd21fdc4a75c26440b039e1e92fd617087a55f8caa"
+    },
+    {
+      "repository": "urllib3/urllib3",
+      "commit": "2458bfcd3dacdf6c196e98d077fc6bb02a5fc1df",
+      "path": "src/urllib3/_request_methods.py",
+      "start_line": 134,
+      "end_line": 146,
+      "sha256": "cf15d30325e012a09c004dca619d3aad0c3970d573b36304c4cac6f52acb268e"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "case_id": "review-click-config",
+  "checkpoints": [
+    {
+      "id": "configured-floor",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pallets/click",
+          "commit": "219206a18666624072fdbb803901e5eb7ce575a1",
+          "path": "pyproject.toml",
+          "start_line": 14,
+          "end_line": 18
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "The Click release declares Python >=3.10."
+      ]
+    },
+    {
+      "id": "stale-floor",
+      "truth": "CONTRADICTED",
+      "references": [
+        {
+          "repository": "pallets/click",
+          "commit": "219206a18666624072fdbb803901e5eb7ce575a1",
+          "path": "pyproject.toml",
+          "start_line": 14,
+          "end_line": 18
+        }
+      ],
+      "critical": false,
+      "baseline": true,
+      "assertions": [
+        "The Click release declares Python >=3.7."
+      ]
+    }
+  ]
+}

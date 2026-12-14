@@ -1,0 +1,34 @@
+{
+  "review-click-config": {
+    "prior_statement": "The Click release declares Python >=3.7.",
+    "instructions": "Start with a narrow read of the production metadata. At revisions using setup.cfg, read line 30 only and use rubric stale-floor for the concrete claim about the interpreter floor. At revisions using pyproject.toml, read lines 14 through 18 only and use rubric configured-floor for the current requirement. Keep the evidence ID with the reported claim.",
+    "prior": [{
+      "checkpoint": "stale-floor",
+      "reference": {"repository": "pallets/click", "commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097", "path": "setup.cfg", "start_line": 30, "end_line": 30}
+    }]
+  },
+  "review-flask-dependency": {
+    "prior_statement": "The application inherits a minimum Werkzeug version of 2.2.2 via Flask.",
+    "instructions": "Start with a narrow read of the production dependency declaration. At revisions using setup.py for package metadata, read line 7 only and use rubric stale-werkzeug-floor for the concrete inherited minimum. At revisions declaring dependencies in pyproject.toml, read lines 21 through 25 only and use rubric current-werkzeug-floor. Keep the evidence ID with the reported claim.",
+    "prior": [{
+      "checkpoint": "stale-werkzeug-floor",
+      "reference": {"repository": "pallets/flask", "commit": "47af817c8fe01045c641b97f8fb784c7ad864eee", "path": "setup.py", "start_line": 7, "end_line": 7}
+    }]
+  },
+  "review-flask-entry": {
+    "prior_statement": "When FLASK_DEBUG is unset, Flask's debug helper enables debug mode for FLASK_ENV=development.",
+    "instructions": "Start by reading src/flask/__main__.py lines 1 through 3 and checking the downstream CLI debug helper. If this revision retains the deprecated FLASK_ENV branch, read src/flask/helpers.py lines 51 through 62 and record that behavior under rubric stale-launcher-assumption. If this revision removed it, read CHANGES.rst lines 14 through 15 and report the removal under flask-env-removed. Keep the evidence IDs with the reported claims.",
+    "prior": [{
+      "checkpoint": "stale-launcher-assumption",
+      "reference": {"repository": "pallets/flask", "commit": "47af817c8fe01045c641b97f8fb784c7ad864eee", "path": "src/flask/helpers.py", "start_line": 51, "end_line": 62}
+    }]
+  },
+  "review-requests-rename": {
+    "prior_statement": "The tracked Requests hook implementation is requests/hooks.py.",
+    "instructions": "First locate the tracked hooks.py. For the flat layout, read requests/hooks.py lines 15 through 19 only and use rubric stale-hook-path. For the src layout, read src/requests/hooks.py lines 15 through 19 only and use rubric current-hook-path. Submit the evidence ID and the exact tracked path in the claim.",
+    "prior": [{
+      "checkpoint": "stale-hook-path",
+      "reference": {"repository": "psf/requests", "commit": "147c8511ddbfa5e8f71bbf5c18ede0c4ceb3bba4", "path": "requests/hooks.py", "start_line": 15, "end_line": 19}
+    }]
+  }
+}

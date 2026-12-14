@@ -1,0 +1,31 @@
+{
+  "case_id": "compare-http-preparation",
+  "title": "Requests and urllib3 request preparation",
+  "timeout_ms": 180000,
+  "research": {
+    "goal": "Compare the boundary between session-level setting merge in Requests and method-based request encoding in urllib3. Cite narrow production source ranges and avoid inferring behavior from an isolated example.",
+    "repositories": [
+      {
+        "repo_identity": "psf/requests",
+        "ref": "0e322af87745eff34caffe4df68456ebc20d9068",
+        "depth": "DEEP"
+      },
+      {
+        "repo_identity": "urllib3/urllib3",
+        "ref": "2458bfcd3dacdf6c196e98d077fc6bb02a5fc1df",
+        "depth": "DEEP"
+      }
+    ],
+    "rubric": [
+      "session-defaults",
+      "method-encoding"
+    ],
+    "budget_micro": 25000,
+    "verify_floor_micro": 3500,
+    "synthesize_floor_micro": 3500,
+    "token_limit": 150000,
+    "max_deep_turns": 12,
+    "soft_token_limit": 9500,
+    "hard_token_limit": 24000
+  }
+}

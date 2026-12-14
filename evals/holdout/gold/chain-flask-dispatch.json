@@ -1,0 +1,41 @@
+{
+  "case_id": "chain-flask-dispatch",
+  "checkpoints": [
+    {
+      "id": "preprocessing",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pallets/flask",
+          "commit": "ab8149664182b662453a563161aa89013c806dc9",
+          "path": "src/flask/app.py",
+          "start_line": 915,
+          "end_line": 918
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Flask dispatches only when request preprocessing returns no response."
+      ]
+    },
+    {
+      "id": "view-resolution",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pallets/flask",
+          "commit": "ab8149664182b662453a563161aa89013c806dc9",
+          "path": "src/flask/app.py",
+          "start_line": 898,
+          "end_line": 902
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Flask resolves the endpoint from the routing rule and invokes the view through ensure_sync."
+      ]
+    }
+  ]
+}

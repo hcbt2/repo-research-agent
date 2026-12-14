@@ -1,0 +1,18 @@
+{
+  "case_id": "click-context",
+  "checkpoints": [
+    {
+      "id": "callback-dispatch",
+      "truth": "SUPPORTED",
+      "assertions": ["Click invokes the registered callback through Context.invoke using the parsed context parameters."],
+      "anchors": [
+        {
+          "repository": "pallets/click",
+          "commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
+          "path": "src/click/core.py",
+          "first": "return ctx.invoke(self.callback, **ctx.params)"
+        }
+      ]
+    }
+  ]
+}

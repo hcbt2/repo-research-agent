@@ -1,0 +1,18 @@
+{
+  "case_id": "requests-settings",
+  "title": "Requests 2.32.3 session setting precedence",
+  "research": {
+    "goal": "This transport smoke uses preselected evidence. First use read on src/requests/sessions.py lines 79 through 80 only, then register one LOCAL claim using its evidence ID and finish. The claim should describe which mapping supplies the value when a key appears in request and session settings. During Skim leave claims empty if the supplied files do not contain that implementation.",
+    "repositories": [
+      {"repo_identity": "psf/requests", "ref": "0e322af87745eff34caffe4df68456ebc20d9068", "depth": "DEEP"}
+    ],
+    "rubric": ["request-precedence"],
+    "budget_micro": 30000,
+    "verify_floor_micro": 5000,
+    "synthesize_floor_micro": 5000,
+    "token_limit": 150000,
+    "max_deep_turns": 12,
+    "soft_token_limit": 10000,
+    "hard_token_limit": 26000
+  }
+}

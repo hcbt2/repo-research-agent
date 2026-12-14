@@ -1,0 +1,41 @@
+{
+  "case_id": "chain-jinja-template",
+  "checkpoints": [
+    {
+      "id": "environment-load",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pallets/jinja",
+          "commit": "877f6e51be8e1765b06d911cfaa9033775f051d1",
+          "path": "src/jinja2/environment.py",
+          "start_line": 969,
+          "end_line": 982
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "Jinja calls the configured loader on an environment cache miss."
+      ]
+    },
+    {
+      "id": "source-and-compile",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pallets/jinja",
+          "commit": "877f6e51be8e1765b06d911cfaa9033775f051d1",
+          "path": "src/jinja2/loaders.py",
+          "start_line": 126,
+          "end_line": 143
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "BaseLoader acquires source and compiles on a bytecode cache miss."
+      ]
+    }
+  ]
+}

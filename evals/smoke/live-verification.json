@@ -1,0 +1,321 @@
+{
+  "model": "deepseek-flash",
+  "smoke": [
+    {
+      "case_id": "click-context",
+      "state": "DONE",
+      "evidence": [
+        {
+          "repo_identity": "pallets/click",
+          "commit_sha": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
+          "path": "src/click/core.py",
+          "start_line": 1434,
+          "end_line": 1434,
+          "sha256": "587902fdc4b8804a52a93ee3e855e2f922724c16ac175dea9ad1246b40b06971"
+        }
+      ],
+      "citation_validity": {
+        "passed": 1,
+        "total": 1
+      },
+      "spent_micro": 3009,
+      "attempts": [
+        {
+          "attempt_id": "1a0f2ed7b12d476587f23a61290681f0",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 512,
+          "miss_tokens": 5208,
+          "output_tokens": 246,
+          "reasoning_tokens": 0,
+          "spent_micro": 1861,
+          "error": null
+        },
+        {
+          "attempt_id": "1871ca5b4f6c4979b8ebd2cd96f78a39",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 1152,
+          "miss_tokens": 561,
+          "output_tokens": 85,
+          "reasoning_tokens": 0,
+          "spent_micro": 278,
+          "error": null
+        },
+        {
+          "attempt_id": "f2c6504b2759417b8cebbd358f0b3711",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 1792,
+          "miss_tokens": 333,
+          "output_tokens": 231,
+          "reasoning_tokens": 0,
+          "spent_micro": 388,
+          "error": null
+        },
+        {
+          "attempt_id": "722cf05b4bf54b97913f6aaec6f5af48",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 2176,
+          "miss_tokens": 217,
+          "output_tokens": 336,
+          "reasoning_tokens": 0,
+          "spent_micro": 482,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "packaging-version",
+      "state": "DONE",
+      "evidence": [
+        {
+          "repo_identity": "pypa/packaging",
+          "commit_sha": "d8e3b31b734926ebbcaff654279f6855a73e052f",
+          "path": "src/packaging/version.py",
+          "start_line": 200,
+          "end_line": 202,
+          "sha256": "e29989844a205e9d33b3671c294c203100d2e52b91821c2c48fe4a5b00b53702"
+        }
+      ],
+      "citation_validity": {
+        "passed": 1,
+        "total": 1
+      },
+      "spent_micro": 2442,
+      "attempts": [
+        {
+          "attempt_id": "64e916c00e3647b1b910ce6a90f2c716",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 512,
+          "miss_tokens": 3819,
+          "output_tokens": 234,
+          "reasoning_tokens": 0,
+          "spent_micro": 1430,
+          "error": null
+        },
+        {
+          "attempt_id": "f13ee313704d48f4a7062e76619446c4",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 1152,
+          "miss_tokens": 548,
+          "output_tokens": 88,
+          "reasoning_tokens": 0,
+          "spent_micro": 277,
+          "error": null
+        },
+        {
+          "attempt_id": "6bf44330bd0046d880352b9f095ec7b1",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 1664,
+          "miss_tokens": 478,
+          "output_tokens": 187,
+          "reasoning_tokens": 0,
+          "spent_micro": 378,
+          "error": null
+        },
+        {
+          "attempt_id": "3702c98060d94f62947a1b1ec0ed2d7c",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 2176,
+          "miss_tokens": 186,
+          "output_tokens": 240,
+          "reasoning_tokens": 0,
+          "spent_micro": 357,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "requests-settings",
+      "state": "DONE",
+      "evidence": [
+        {
+          "repo_identity": "psf/requests",
+          "commit_sha": "0e322af87745eff34caffe4df68456ebc20d9068",
+          "path": "src/requests/sessions.py",
+          "start_line": 79,
+          "end_line": 80,
+          "sha256": "73edee44c2f91e3e7d97a3d482db7fefde5f7051586d51bfb8c324d8ef441039"
+        }
+      ],
+      "citation_validity": {
+        "passed": 1,
+        "total": 1
+      },
+      "spent_micro": 3055,
+      "attempts": [
+        {
+          "attempt_id": "8d8e36f3ce11472cbd4ce69bc76f1d6e",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 512,
+          "miss_tokens": 6242,
+          "output_tokens": 217,
+          "reasoning_tokens": 0,
+          "spent_micro": 2137,
+          "error": null
+        },
+        {
+          "attempt_id": "6e6acdba57e440a28d2f7d40a2acd65f",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 1152,
+          "miss_tokens": 532,
+          "output_tokens": 75,
+          "reasoning_tokens": 0,
+          "spent_micro": 257,
+          "error": null
+        },
+        {
+          "attempt_id": "6a9dc29582644d9cb778d6f4abcd051b",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 1664,
+          "miss_tokens": 439,
+          "output_tokens": 161,
+          "reasoning_tokens": 0,
+          "spent_micro": 335,
+          "error": null
+        },
+        {
+          "attempt_id": "c6162fd7bd764bc48dcf13cfd5bdbc9a",
+          "status_code": 200,
+          "usage_known": true,
+          "hit_tokens": 2048,
+          "miss_tokens": 251,
+          "output_tokens": 198,
+          "reasoning_tokens": 0,
+          "spent_micro": 326,
+          "error": null
+        }
+      ]
+    }
+  ],
+  "protocol_probe": {
+    "checks": {
+      "no_tools": true,
+      "streamed_tool_pair": true,
+      "multi_turn": true,
+      "context_compaction": false
+    },
+    "spent_micro": 248,
+    "attempts": [
+      {
+        "attempt_id": "d3ebab01fb794bd2aaa0477061517aea",
+        "status_code": 200,
+        "usage_known": true,
+        "hit_tokens": 0,
+        "miss_tokens": 35,
+        "output_tokens": 36,
+        "reasoning_tokens": 32,
+        "spent_micro": 54,
+        "error": null
+      },
+      {
+        "attempt_id": "e7999531170d447887595ffad731490e",
+        "status_code": 200,
+        "usage_known": true,
+        "hit_tokens": 0,
+        "miss_tokens": 330,
+        "output_tokens": 39,
+        "reasoning_tokens": 15,
+        "spent_micro": 146,
+        "error": null
+      },
+      {
+        "attempt_id": "ba615eab621c4070b4621743520fede4",
+        "status_code": 200,
+        "usage_known": true,
+        "hit_tokens": 0,
+        "miss_tokens": 101,
+        "output_tokens": 14,
+        "reasoning_tokens": 0,
+        "spent_micro": 48,
+        "error": null
+      }
+    ]
+  },
+  "checkpoint_replay": {
+    "checks": {
+      "no_tools": true,
+      "streamed_tool_pair": true,
+      "multi_turn": true,
+      "context_compaction": true
+    },
+    "spent_micro": 4874,
+    "attempts": [
+      {
+        "attempt_id": "912231b8ac8446d0b353dc511283b4bf",
+        "status_code": 200,
+        "usage_known": true,
+        "hit_tokens": 512,
+        "miss_tokens": 518,
+        "output_tokens": 900,
+        "reasoning_tokens": 724,
+        "spent_micro": 1239,
+        "error": null
+      },
+      {
+        "attempt_id": "123b847ef1ef4b24a71149eb3533d1a1",
+        "status_code": 200,
+        "usage_known": true,
+        "hit_tokens": 1152,
+        "miss_tokens": 437,
+        "output_tokens": 34,
+        "reasoning_tokens": 0,
+        "spent_micro": 179,
+        "error": null
+      },
+      {
+        "attempt_id": "09c3b6e69b314b7ea401af52c0ef9ee6",
+        "status_code": 200,
+        "usage_known": true,
+        "hit_tokens": 1536,
+        "miss_tokens": 232,
+        "output_tokens": 72,
+        "reasoning_tokens": 0,
+        "spent_micro": 166,
+        "error": null
+      },
+      {
+        "attempt_id": "2965051ec68044a397cbb49408c74d21",
+        "status_code": 200,
+        "usage_known": true,
+        "hit_tokens": 512,
+        "miss_tokens": 661,
+        "output_tokens": 518,
+        "reasoning_tokens": 326,
+        "spent_micro": 823,
+        "error": null
+      },
+      {
+        "attempt_id": "dbae04a6d9864cb2b8ad786d42f9be80",
+        "status_code": 200,
+        "usage_known": true,
+        "hit_tokens": 128,
+        "miss_tokens": 1916,
+        "output_tokens": 104,
+        "reasoning_tokens": 59,
+        "spent_micro": 701,
+        "error": null
+      },
+      {
+        "attempt_id": "a5575704d1d241158a6f1a730cc5d408",
+        "status_code": 200,
+        "usage_known": true,
+        "hit_tokens": 128,
+        "miss_tokens": 3082,
+        "output_tokens": 700,
+        "reasoning_tokens": 638,
+        "spent_micro": 1766,
+        "error": null
+      }
+    ]
+  }
+}

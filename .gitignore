@@ -1,0 +1,38 @@
+# Dual-agent temporary task & output files
+.codex-task*.md
+.codex-out*.md
+.agy-task*.md
+.agy-out*.md
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+.python313/
+.wheelhouse/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Frontend
+node_modules/
+dist/
+test-results/
+playwright-report/
+
+# Git worktrees (kept inside workspace)
+.worktrees/
+
+# Local runtime state & secrets
+.env
+.env.*
+!.env.example
+*.db
+*.db-wal
+*.db-shm
+.data/
+data/
+snapshots/
+artifacts/

@@ -1,0 +1,41 @@
+{
+  "case_id": "review-flask-dependency",
+  "checkpoints": [
+    {
+      "id": "current-werkzeug-floor",
+      "truth": "SUPPORTED",
+      "references": [
+        {
+          "repository": "pallets/flask",
+          "commit": "8728c3e4cd4e929a4327d917acd4b96c75f963d0",
+          "path": "pyproject.toml",
+          "start_line": 21,
+          "end_line": 25
+        }
+      ],
+      "critical": true,
+      "baseline": false,
+      "assertions": [
+        "The application inherits a minimum Werkzeug version of 2.3.0 via Flask."
+      ]
+    },
+    {
+      "id": "stale-werkzeug-floor",
+      "truth": "CONTRADICTED",
+      "references": [
+        {
+          "repository": "pallets/flask",
+          "commit": "8728c3e4cd4e929a4327d917acd4b96c75f963d0",
+          "path": "pyproject.toml",
+          "start_line": 21,
+          "end_line": 25
+        }
+      ],
+      "critical": false,
+      "baseline": true,
+      "assertions": [
+        "The application inherits a minimum Werkzeug version of 2.2.2 via Flask."
+      ]
+    }
+  ]
+}

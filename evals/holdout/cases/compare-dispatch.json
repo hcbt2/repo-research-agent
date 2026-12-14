@@ -1,0 +1,31 @@
+{
+  "case_id": "compare-dispatch",
+  "title": "Click callbacks and Pluggy hooks",
+  "timeout_ms": 180000,
+  "research": {
+    "goal": "Compare how each system dispatches registered behavior and supplies the invocation parameters. Cite narrow production source ranges and avoid inferring behavior from an isolated example.",
+    "repositories": [
+      {
+        "repo_identity": "pallets/click",
+        "ref": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
+        "depth": "DEEP"
+      },
+      {
+        "repo_identity": "pytest-dev/pluggy",
+        "ref": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+        "depth": "DEEP"
+      }
+    ],
+    "rubric": [
+      "command-callback",
+      "hook-dispatch"
+    ],
+    "budget_micro": 25000,
+    "verify_floor_micro": 3500,
+    "synthesize_floor_micro": 3500,
+    "token_limit": 150000,
+    "max_deep_turns": 12,
+    "soft_token_limit": 9500,
+    "hard_token_limit": 24000
+  }
+}

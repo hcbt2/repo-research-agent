@@ -1,0 +1,27 @@
+{
+  "case_id": "review-flask-entry-prior",
+  "title": "Unchanged module command no longer honors FLASK_ENV",
+  "timeout_ms": 180000,
+  "research": {
+    "goal": "Determine whether the python -m flask path still applies FLASK_ENV. Trace beyond the module launcher. Cite narrow production source ranges and avoid inferring behavior from an isolated example.",
+    "repositories": [
+      {
+        "repo_identity": "pallets/flask",
+        "ref": "47af817c8fe01045c641b97f8fb784c7ad864eee",
+        "depth": "DEEP"
+      }
+    ],
+    "rubric": [
+      "launcher-still-delegates",
+      "flask-env-removed",
+      "stale-launcher-assumption"
+    ],
+    "budget_micro": 25000,
+    "verify_floor_micro": 3500,
+    "synthesize_floor_micro": 3500,
+    "token_limit": 150000,
+    "max_deep_turns": 12,
+    "soft_token_limit": 9500,
+    "hard_token_limit": 24000
+  }
+}

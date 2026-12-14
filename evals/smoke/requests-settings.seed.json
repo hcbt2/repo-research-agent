@@ -1,0 +1,19 @@
+{
+  "case_id": "requests-settings",
+  "checkpoints": [
+    {
+      "id": "request-precedence",
+      "truth": "SUPPORTED",
+      "assertions": ["Request-level mapping values override same-key session defaults."],
+      "anchors": [
+        {
+          "repository": "psf/requests",
+          "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+          "path": "src/requests/sessions.py",
+          "first": "merged_setting = dict_class(to_key_val_list(session_setting))",
+          "last": "merged_setting.update(to_key_val_list(request_setting))"
+        }
+      ]
+    }
+  ]
+}

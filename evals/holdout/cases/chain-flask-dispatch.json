@@ -1,0 +1,26 @@
+{
+  "case_id": "chain-flask-dispatch",
+  "title": "Flask request dispatch chain",
+  "timeout_ms": 180000,
+  "research": {
+    "goal": "Trace preprocessing, view selection, and adapter invocation on the normal request path. Cite narrow production source ranges and avoid inferring behavior from an isolated example.",
+    "repositories": [
+      {
+        "repo_identity": "pallets/flask",
+        "ref": "ab8149664182b662453a563161aa89013c806dc9",
+        "depth": "DEEP"
+      }
+    ],
+    "rubric": [
+      "preprocessing",
+      "view-resolution"
+    ],
+    "budget_micro": 25000,
+    "verify_floor_micro": 3500,
+    "synthesize_floor_micro": 3500,
+    "token_limit": 150000,
+    "max_deep_turns": 12,
+    "soft_token_limit": 9500,
+    "hard_token_limit": 24000
+  }
+}

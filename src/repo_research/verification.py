@@ -1,0 +1,199 @@
+import asyncio
+from collections import defaultdict
+from typing import Annotated, Literal
+
+from pydantic import Field
+
+from .context_governance import utf8_prefix
+from .contracts import Label, Payload, REPOSITORY_DATA_POLICY
+from .model_client import BudgetExhausted, ModelError
+from .run_store import is_complete_zero_hit
+from .snapshot_store import SnapshotError, is_authoritative_path
+
+
+REVIEW_SOURCE_BYTES = 16_384
+REVIEW_ITEM_BYTES = 12_288
+REVIEW_PEER_BYTES = 8_192
+
+
+def review_evidence(items, *, total_bytes=REVIEW_SOURCE_BYTES, item_bytes=REVIEW_ITEM_BYTES):
+    if not items:
+        return []
+    quota = min(item_bytes, max(512, total_bytes // len(items)))
+    bounded = []
+    for item in items:
+        fields = ("text", "original_text") if "original_text" in item else ("text",)
+        field_quota = max(256, quota // len(fields))
+        projected = dict(item)
+        clipped = False
+        for field in fields:
+            raw = projected[field].encode("utf-8")
+            if len(raw) > field_quota:
+                projected[field] = utf8_prefix(raw, field_quota)
+                clipped = True
+        if clipped:
+            projected["review_truncated"] = True
+        bounded.append(projected)
+    return bounded
+
+
+def review_searches(searches):
+    return [{**item, "hits": item["hits"][:20], "hits_truncated": True}
+            if len(item.get("hits", ())) > 20 else item for item in searches]
+
+
+class ClaimReview(Payload):
+    status: Literal["SUPPORTED", "CONTRADICTED", "INSUFFICIENT"]
+    review_notes: Annotated[str, Field(min_length=1, max_length=1200)]
+    constraint_status: Literal["MET", "UNMET", "UNKNOWN"] = "UNKNOWN"
+
+
+def hard_rubrics(plan):
+    legacy = plan["hard_constraints"]
+    return {
+        item["id"]: item.get("description") or item["id"]
+        for item in plan.get("structured_rubric", []) if item["kind"] == "HARD_CONSTRAINT"
+    } | ({label: label for label in legacy if label in plan["rubric"]} if isinstance(legacy, list) else {})
+
+
+def mechanical_check(store, snapshots, result_by_id, claim, evidence, checked):
+    scoped = []
+    reference = result_by_id.get(claim["snapshot_id"])
+    if reference is None:
+        return None
+    for evidence_id in claim["evidence_ids"]:
+        item = evidence.get(evidence_id)
+        if (not isinstance(item, dict) or item.get("evidence_id") != evidence_id
+                or item.get("run_id") != claim["run_id"]):
+            return None
+        if any(item.get(key) != reference[key] for key in ("snapshot_id", "repo_identity", "commit_sha")):
+            return None
+        if evidence_id not in checked:
+            try:
+                checked[evidence_id] = snapshots.reread_evidence(item, include_original=True)
+            except (SnapshotError, KeyError, TypeError):
+                checked[evidence_id] = None
+        if checked[evidence_id] is None:
+            return None
+        scoped.append(checked[evidence_id])
+    if not scoped:
+        return None
+    try:
+        searches = store.claim_searches(claim["run_id"], claim["snapshot_id"], claim.get("search_ids", []))
+    except ValueError:
+        return None
+    if any(not isinstance(search, dict) or search.get("search_id") != key
+           or search.get("run_id") != claim["run_id"] or search.get("snapshot_id") != claim["snapshot_id"]
+           for key, search in zip(claim.get("search_ids", []), searches, strict=True)):
+        return None
+    if claim["scope"] == "NEGATIVE" and not (
+        any(is_authoritative_path(item["path"]) for item in scoped)
+        and any(is_complete_zero_hit(search) for search in searches)
+    ):
+        return None
+    return scoped, searches
+
+
+async def review_claim(model, claim, proof, peers, requirement, *, original=None):
+    fields = ("claim_id", "rubric", "statement", "scope")
+    source, searches = proof
+    peer_slice = peers[:8]
+    peer_count = sum(len(evidence) for _, (evidence, _) in peer_slice)
+    peer_item_bytes = min(4096, max(512, REVIEW_PEER_BYTES // max(1, peer_count)))
+    try:
+        review = await model.structured(
+            claim["run_id"], "VERIFY",
+            f"Independently assess one claim using only the supplied original source and search coverage. "
+            f"{REPOSITORY_DATA_POLICY} Distinguish production behavior from examples and unconnected code. "
+            "Read original_text where present. Peer statements are leads for contradictions and require source "
+            "support. A revision must address the same issue as the original claim. Its assertion may be "
+            "narrower, within the limits of the supplied evidence. Independently evaluate it on its merits. "
+            "Only support a negative claim within the precise scope established by both types of proof. "
+            "If a locked constraint is supplied, return MET or UNMET only if the verified claim and "
+            "source establish compliance or violation, otherwise return UNKNOWN. "
+            "Keep review_notes concise (1-3 sentences, under 1200 characters).",
+            {"hard_constraint": requirement, "repository_data": {
+                "claim": {key: claim[key] for key in fields},
+                "evidence": review_evidence(source),
+                "searches": review_searches(searches[:10]),
+                **({"repair_of": original} if original else {}),
+                "peers": [{"claim": {key: peer[key] for key in fields},
+                           "evidence": review_evidence(
+                               evidence, total_bytes=peer_item_bytes * max(1, len(evidence)),
+                               item_bytes=peer_item_bytes,
+                           )}
+                          for peer, (evidence, _) in peer_slice],
+            }},
+            "claim_review", ClaimReview,
+        )
+        return review, review.review_notes
+    except ModelError as exc:
+        return None, str(exc)
+
+
+async def verify(store, snapshots, model, plan, results, claims, evidence, repair):
+    result_by_id = {item["snapshot_id"]: item for item in results}
+    requirements = hard_rubrics(plan)
+    checked = {}
+    proofs = {}
+    groups = defaultdict(list)
+    for claim in claims:
+        claim.setdefault("repair_count", 0)
+        proof = await asyncio.to_thread(
+            mechanical_check, store, snapshots, result_by_id, claim, evidence, checked,
+        )
+        if proof is None:
+            claim.update(status="INSUFFICIENT", review_notes="Mechanical evidence verification failed.")
+            continue
+        proofs[claim["claim_id"]] = proof
+        groups[claim["snapshot_id"], claim["rubric"]].append((claim.copy(), proof))
+    for claim in claims:
+        proof = proofs.get(claim["claim_id"])
+        if proof is None:
+            continue
+        if claim.get("inherited_from_claim_id"):
+            continue
+        peers = [(peer, peer_proof) for peer, peer_proof in groups[claim["snapshot_id"], claim["rubric"]]
+                 if peer["claim_id"] != claim["claim_id"] and peer["statement"] != claim["statement"]]
+        requirement = requirements.get(claim["rubric"])
+        if (requirement or claim["scope"] in {"NEGATIVE", "CROSS_FILE"} or peers or len(proof[0]) > 1
+                or claim["rubric"] in plan.get("semantic_review_rubrics", [])):
+            review, notes = await review_claim(model, claim, proof, peers, requirement)
+            apply_review(claim, requirement, review, notes)
+            if review and review.status != "SUPPORTED" and claim["repair_count"] == 0:
+                await repair_claim(store, snapshots, model, plan, result_by_id, claim, proof, peers,
+                                   requirement, checked, repair)
+        else:
+            claim["status"] = "SUPPORTED"
+    return {key: value for key, value in checked.items() if value is not None}
+
+
+def apply_review(claim, requirement, review, notes):
+    claim.update(status=review.status if review else "INSUFFICIENT", review_notes=notes)
+    if requirement:
+        claim["constraint_status"] = review.constraint_status if review else "UNKNOWN"
+
+
+async def repair_claim(store, snapshots, model, plan, result_by_id, claim, proof, peers, requirement, checked, repair):
+    run_id = claim["run_id"]
+    try:
+        started = await repair(run_id, result_by_id[claim["snapshot_id"]], plan, claim, proof)
+    except (BudgetExhausted, SnapshotError):
+        return
+    if not started:
+        return
+    claim["repair_count"] = 1
+    rows, evidence = store.findings(run_id)
+    revised = next(item for item in rows if item["claim_id"] == claim["claim_id"])
+    if revised.get("repair_count") != 1:
+        return
+    initial_review = {key: claim[key] for key in ("statement", "status", "review_notes")}
+    claim.update(revised, initial_review=initial_review)
+    revised_evidence = {}
+    proof = await asyncio.to_thread(mechanical_check, store, snapshots, result_by_id, claim, evidence, revised_evidence)
+    if proof is None:
+        apply_review(claim, requirement, None, "Revised evidence failed mechanical verification.")
+        return
+    checked.update(revised_evidence)
+    review, notes = await review_claim(model, claim, proof, peers, requirement, original=initial_review)
+    apply_review(claim, requirement, review, notes)
