@@ -1087,12 +1087,18 @@ class RunStore:
                 {item["id"] if isinstance(item, dict) else item for item in json.loads(locked["body"])["rubric"]}
                 if locked is not None else set()
             )
+            # A skim response may include a guessed task ID before the plan exists.
+            # Bind only after plan approval, by the actual snapshot and rubric.
+            if subject == "ResearchSpec":
+                claim = {k: v for k, v in claim.items() if k != "task_id"}
             bound = {**claim, "snapshot_id": worker_id}
             if locked and not planning.bind(json.loads(locked["body"]), bound):
                 raise ValueError("rubric is not part of the approved plan")
-            if bound.get("task_id"):
+            if bound.get("task_id") and locked is not None:
                 claim = bound
                 plan = json.loads(locked["body"])
+                if not plan.get("tasks"):
+                    raise ValueError("task is not part of the approved plan")
                 task = next(t for t in plan["tasks"] if t["task_id"] == claim["task_id"])
                 if task["depends_on"] and phase == "RESEARCH":
                     candidates = [json.loads(r[0]) for r in db.execute(

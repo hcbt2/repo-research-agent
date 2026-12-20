@@ -52,3 +52,30 @@ def test_empty_deep_turn_has_exactly_one_recovery_opportunity(data_dir, remote, 
     assert result["report"]["tasks"][0]["status"] == ("SATISFIED" if recovered else "UNANSWERED")
     assert calls.count("research") == (4 if answer else 2)
     assert result["budget"]["reserved_micro"] == 0
+
+
+def test_untrusted_skim_task_id_cannot_override_the_approved_plan(data_dir, remote):
+    bare, commit = remote
+
+    def respond(request):
+        body = json.loads(request.content)
+        stage = body["text"]["format"]["name"]
+        packet = json.loads(body["input"][-1]["content"])
+        if stage == "skim":
+            value = dict(positioning="", technology_stack=[], information_gaps=[],
+                         hard_constraint_assessment=[], claims=[dict(
+                             task_id="not-approved", rubric="architecture", statement="Source checked",
+                             evidence_ids=[packet["files"][0]["evidence_id"]])])
+        else:
+            assert stage == "claim_review"
+            assert packet["objective"]["task_id"] != "not-approved"
+            value = dict(status="SUPPORTED", review_notes="Direct source checked",
+                         evidence_ids=[packet["repository_data"]["evidence"][0]["evidence_id"]])
+        return httpx.Response(200, text=completed([structured_message(value, message_id=stage)]))
+
+    with TestClient(create_app(data_dir, remote_source=lambda _: str(bare),
+                               model_transport=httpx.MockTransport(respond))) as client:
+        result = run_plan(client, repositories=[dict(repo_identity="a/b", ref=commit, depth="SKIM")])
+    task, = result["report"]["tasks"]
+    assert task["status"] == "SATISFIED"
+    assert "not-approved" not in json.dumps(result["report"])
