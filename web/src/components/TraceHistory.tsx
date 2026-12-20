@@ -28,21 +28,32 @@ export function TraceHistory({ runId, focus, live, onEvidence, onClear }: {
     return () => { active = false; };
   }, [runId]);
   const rows = [...new Map([...past, ...live].map(e => [e.seq, e])).values()].sort((a,b) => a.seq-b.seq);
-  const related = new Set(rows.filter(e => ids(e).includes(focus)).flatMap(ids));
-  const linked = new Set(rows.filter(e => ids(e).some(k => related.has(k))));
+  const byTask = focus.startsWith("task:");
+  const direct = rows.filter(e => byTask
+    ? Array.isArray(e.task_ids) && e.task_ids.includes(focus.slice(5))
+    : ids(e).includes(focus));
+  const related = new Set(direct.flatMap(ids));
+  const linked = new Set([...direct, ...rows.filter(e => ids(e).some(k => related.has(k)))]);
   const attempts = new Set([...linked].map(e => e.attempt_id).filter(Boolean));
-  const visible = rows.filter(e => (!focus || linked.has(e) || attempts.has(e.attempt_id)) &&
-    (!failed || /ERROR|FAILED|UNKNOWN|DENIED|BLOCKED|CONTRADICTED|INSUFFICIENT|INTERRUPTED|DOWNGRADED/.test(
+  const selected = rows.filter(e => linked.has(e) || attempts.has(e.attempt_id));
+  const workers = new Set(selected.flatMap(e => [e.worker_id, e.snapshot_id]).filter(Boolean));
+  const parents = new Set(selected.map(e => e.parent_span_id).filter(Boolean));
+  const visible = rows.filter(e => (!focus || linked.has(e) || attempts.has(e.attempt_id)
+    || parents.has(e.span_id) || (e.type === "CONTEXT_RESET" && workers.has(e.worker_id))
+    || (e.type === "RUN_RESUMED" && Array.isArray(e.worker_ids) && e.worker_ids.some(id => workers.has(id)))) &&
+    (!failed || /ERROR|FAILED|UNKNOWN|DENIED|BLOCKED|CONTRADICTED|INSUFFICIENT|INTERRUPTED|DOWNGRADED|UNANSWERED|UNVERIFIED/.test(
       [e.type, e.status, e.state].join(" "))));
   const origin = Number(rows[0]?.created_ms || 0);
   const duration = Math.max(1, Number(rows.at(-1)?.created_ms) - origin);
   return <section className="rounded-xl border border-stone-200 p-4 text-xs dark:border-zinc-800" data-testid="trace-history">
     <div className="mb-3 flex flex-wrap justify-between gap-3">
-      <strong>{focus ? "结论与来源" : "执行时间线"} · {visible.length}</strong>
+      <strong>{byTask ? "任务轨迹" : focus ? "结论与来源" : "执行时间线"} · {visible.length}</strong>
       {focus && <button className="underline" onClick={onClear}>全部轨迹</button>}
       <label><input type="checkbox" checked={failed} onChange={e => setFailed(e.target.checked)} /> 仅失败或受阻</label>
     </div>
     {(error || rows.some(e => !e.trace_id)) && <p>历史轨迹不完整</p>}
+    {focus && visible.length > 0 && <p className="mb-2">最后记录 · {visible.at(-1)?.type}
+      {" "}{String(visible.at(-1)?.reason_code ?? visible.at(-1)?.status ?? "")}</p>}
     <div className="max-h-80 space-y-1 overflow-auto">
       {visible.map(e => {
         const end = Number(e.created_ms) - origin;

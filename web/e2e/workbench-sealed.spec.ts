@@ -154,3 +154,22 @@ test("global cap applies only to new runs without form overrides", async ({ page
     await page.request.put(endpoint, {data: previous});
   }
 });
+
+
+test("legacy history stays readable after reload and filters blocked tasks", async ({ page }) => {
+  await page.goto("/");
+  await sealSpecified(page);
+  await page.reload();
+  await expect(page.getByTestId("report-seal-badge")).toBeVisible();
+  await page.route("**/events?after=0&limit=250", route => route.fulfill({ json: [
+    { seq: 9001, type: "LEGACY_RECORDED" },
+    { seq: 9002, type: "TASK_BLOCKED", status: "BLOCKED", reason_code: "MISSING_PREREQUISITE" },
+  ] }));
+  await page.getByTestId("tab-btn-telemetry").click();
+  const trace = page.getByTestId("trace-history");
+  await expect(trace).toContainText("历史轨迹不完整");
+  await expect(trace).toContainText("LEGACY_RECORDED");
+  await trace.getByRole("checkbox").check();
+  await expect(trace).not.toContainText("LEGACY_RECORDED");
+  await expect(trace).toContainText("MISSING_PREREQUISITE");
+});

@@ -87,7 +87,16 @@ test("benchmark renders the anchor first and opens exact source safely on deskto
   const matrix = page.getByTestId("section-matrix-coverage");
   await expect(matrix).toBeVisible();
   await expect(matrix.getByTestId("coverage-badge-encode/httpx")).toContainText("仅速览");
-  await expect(matrix.getByTestId("coverage-badge-pallets/click")).toContainText("已取证");
+  // The fixture supplies one verified claim but leaves required dimensions unanswered.
+  await expect(matrix.getByTestId("coverage-badge-pallets/click")).toContainText("待补证");
+  const runId = new URL(page.url()).searchParams.get("run");
+  const { report } = await (await page.request.get(`/runs/${runId}`)).json();
+  const click = report.matrix.find((row: { snapshot: { repo_identity: string } }) =>
+    row.snapshot.repo_identity === "pallets/click");
+  const states = report.tasks.filter((task: { snapshot_id: string; required: boolean }) =>
+    task.required && task.snapshot_id === click.snapshot.snapshot_id).map((task: { status: string }) => task.status);
+  expect(states).toContain("SATISFIED");
+  expect(states).toContain("UNANSWERED");
   await expect(matrix.getByTestId("import-failures-list")).toContainText("获取失败");
   expect(await matrix.locator("th").nth(1).textContent()).toContain("encode/httpx");
   await expect(page.locator("[data-testid=section-matrix-coverage] + [data-testid=section-verdicts]")).toBeVisible();

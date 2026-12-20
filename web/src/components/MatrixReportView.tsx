@@ -212,6 +212,10 @@ export function MatrixReportView({ onTrace, report, onOpenEvidence }: MatrixRepo
 
                     {sortedRows.map(({ snapshot, cells }) => {
                       const cell = cells[rubric.id];
+                      const task = report.tasks?.find(t =>
+                        t.snapshot_id === snapshot.snapshot_id && t.dimension === rubric.id);
+                      const blockers = task?.blocked_by?.map(id =>
+                        report.tasks?.find(t => t.task_id === id)?.objective ?? id);
                       const claims = cell?.claims || [];
                       const unverifiedCount = cell?.unverified_claim_ids?.length || 0;
                       return (
@@ -318,6 +322,15 @@ export function MatrixReportView({ onTrace, report, onOpenEvidence }: MatrixRepo
                             </div>
                           )}
 
+                          {task && task.status !== "SATISFIED" && (
+                            <div className="mt-2 space-y-1 text-xs text-amber-800 dark:text-amber-300">
+                              {!!blockers?.length && <p>等待前置结论 · {blockers.join("、")}</p>}
+                              {task.missing_criteria?.map((text, i) => <p key={i}>尚未证实 · {text}</p>)}
+                              <button className="underline" onClick={() => onTrace("task:" + task.task_id)}>
+                                查看任务轨迹
+                              </button>
+                            </div>
+                          )}
                           {unverifiedCount > 0 && (
                             <div className="mt-1.5 text-[11px] text-amber-700 dark:text-amber-400">
                               另有 {unverifiedCount} 条主张未通过核验已拦截

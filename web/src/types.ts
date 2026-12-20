@@ -209,6 +209,9 @@ export interface ResearchTask {
   required: boolean;
   completion_criteria: string[];
   depends_on: string[];
+  missing_criteria?: string[];
+  blocked_by?: string[];
+  claim_ids?: string[];
   status?: string;
 }
 

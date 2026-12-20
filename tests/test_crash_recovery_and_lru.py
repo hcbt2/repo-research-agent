@@ -232,6 +232,10 @@ def crash_service(data, bare, commit, phase):
             assert decide(client, run, "spec").status_code == 200
             run_id = run["run_id"]
             (data / "run-id").write_text(run_id, encoding="utf-8")
+            store = client.app.state.harness.store
+            with store.transaction() as db:
+                for _ in range(305):
+                    store._event(db, run_id, "TASK_READY", phase="SKIM", arguments="private-fixture-marker")
             decide(client, client.get(f"/runs/{run_id}").json(), "plan")
             raise AssertionError("interrupted stream returned")
         run_id = (data / "run-id").read_text("utf-8")
@@ -242,6 +246,14 @@ def crash_service(data, bare, commit, phase):
                 break
             sleep(0.02)
         events = client.get(f"/runs/{run_id}/events").json()
+        first = client.get(f"/runs/{run_id}/events?limit=300").json()
+        stream = client.get(f"/runs/{run_id}/events/stream", headers={"Last-Event-ID": str(first[-1]["seq"])})
+        tail = [json.loads(line[6:]) for line in stream.text.splitlines() if line.startswith("data: ")]
+        assert len(first) == 300 and first + tail == events
+        telemetry = client.get(f"/runs/{run_id}/telemetry").json()
+        assert "private-fixture-marker" not in json.dumps([events, telemetry])
+        assert len({a["attempt_id"] for a in telemetry["attempts"]}) == len(telemetry["attempts"])
+        assert sum(a["spent_micro"] for a in telemetry["attempts"]) == run["budget"]["spent_micro"]
         print(json.dumps({"run": run, "events": events, "requests": requests}))
 
 
@@ -292,6 +304,14 @@ def test_killed_service_resumes_checkpoint_and_settles_only_once(data_dir, remot
     assert unknown["usage"]["known"] is False and unknown["usage"]["output_tokens"] == 700
     resumed_event, = [event for event in events if event["type"] == "RUN_RESUMED"]
     assert resumed_event["run_id"] == run["run_id"]
+    assert any(e["type"] == "CONTEXT_RESET" and e["worker_id"] == second for e in events)
+    assert any(e["type"] == "TASK_FINISHED" and e["status"] == "INTERRUPTED"
+               and e["snapshot_id"] == second and e["span_id"] in resumed_event["links"] for e in events)
+    source = next(e for e in events if e.get("evidence_id") == first_evidence and e["type"] == "EVIDENCE_RECORDED")
+    review = next(e for e in events if e.get("claim_id") == first_claim["claim_id"] and e["type"] == "CLAIM_REVIEWED")
+    assert source["snapshot_id"] == review["snapshot_id"] == first
+    assert first_evidence in review["evidence_ids"]
+    assert any(e["type"] == "ATTEMPT_SETTLED" and e["attempt_id"] == review["attempt_id"] for e in events)
     assert resumed_event["worker_ids"] == [second] and resumed_event["settled_attempts"] == 1
     assert restart("done") == {**resumed, "requests": []}
 

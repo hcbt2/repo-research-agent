@@ -39,9 +39,9 @@ export function TelemetryPanel({
     telemetry?.total_cost_micro ?? telemetry?.spent_micro ?? effectiveBudget.spent_micro;
 
   // Compute or read token cache breakdown: ΣH / Σ(H + M)
-  const fallbackSettled = events.filter(
+  const fallbackSettled = [...new Map(events.filter(
     (e) => e.type === "ATTEMPT_SETTLED" || e.type === "ATTEMPT_USAGE_UNKNOWN",
-  );
+  ).map(e => [e.attempt_id ?? e.seq, e])).values()];
   let hitTokens = telemetry?.tokens?.hit_tokens ?? telemetry?.hit_tokens ?? 0;
   let missTokens = telemetry?.tokens?.miss_tokens ?? telemetry?.miss_tokens ?? 0;
   let outputTokens = telemetry?.tokens?.output_tokens ?? telemetry?.output_tokens ?? 0;
@@ -124,7 +124,7 @@ export function TelemetryPanel({
         </button>
       </div>
 
-      <TraceHistory runId={runId} focus={focus} live={events} onEvidence={onEvidence} onClear={onClear} />
+      <TraceHistory key={runId} runId={runId} focus={focus} live={events} onEvidence={onEvidence} onClear={onClear} />
       {telemetry?.breakdown?.length ? (
         <div className="overflow-x-auto rounded-xl border border-stone-200 p-3 text-xs dark:border-zinc-800">
           <table className="w-full text-right">

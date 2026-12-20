@@ -340,7 +340,8 @@ export function ApprovalCard({
                             <div className="w-full text-xs" key={t.task_id}>
                               <strong>{t.dimension} · {t.required ? "必答" : "选答"}</strong> {t.objective}
                               <p>{t.completion_criteria.join("、")}</p>
-                              {t.depends_on.length > 0 && <p>依赖 {t.depends_on.join("、")}</p>}
+                              {t.depends_on.length > 0 && <p>依赖 {t.depends_on.map(id => (body.tasks as ResearchTask[])
+                                .find(other => other.task_id === id)?.objective ?? id).join("、")}</p>}
                             </div>
                           ))}
                         {snap.is_anchor && (
