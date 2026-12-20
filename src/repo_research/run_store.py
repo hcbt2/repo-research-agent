@@ -821,13 +821,20 @@ class RunStore:
                               TERMINAL_RUNS).fetchall()
             for run in runs:
                 run_id, phase = run["id"], run["state"]
+                interrupted = []
                 for row in db.execute("""
-                    SELECT json_extract(body, '$.span_id') AS span FROM events
-                    WHERE run_id=? AND type='TASK_STARTED'
-                    EXCEPT SELECT json_extract(body, '$.span_id') FROM events
-                    WHERE run_id=? AND type='TASK_FINISHED'
+                    SELECT body, created_ms FROM events
+                    WHERE run_id=? AND type='TASK_STARTED' AND json_extract(body, '$.span_id') NOT IN (
+                        SELECT json_extract(body, '$.span_id') FROM events
+                        WHERE run_id=? AND type='TASK_FINISHED' AND json_extract(body, '$.span_id') IS NOT NULL
+                    )
                 """, (run_id, run_id)).fetchall():
-                    self._event(db, run_id, "TASK_FINISHED", span_id=row["span"], status="INTERRUPTED")
+                    start = json.loads(row["body"])
+                    interrupted.append(start["span_id"])
+                    self._event(db, run_id, "TASK_FINISHED", status="INTERRUPTED",
+                                duration_ms=max(0, tracing.now() - row["created_ms"]),
+                                **{k: start[k] for k in ("span_id", "snapshot_id", "phase", "task_ids",
+                                                         "plan_version") if k in start})
                 settled = self._settle_pending(db, run)
                 generations = {
                     row["id"]: row["generation"] for row in db.execute("""
@@ -842,7 +849,7 @@ class RunStore:
                 waiting = phase in {"WAIT_SPEC", "WAIT_PLAN"}
                 if settled or generations or not waiting:
                     self._event(db, run_id, "RUN_RESUMED", run_id=run_id,
-                                settled_attempts=settled, worker_ids=sorted(generations))
+                                settled_attempts=settled, worker_ids=sorted(generations), links=interrupted)
                 if not waiting:
                     job = {"run_id": run_id, "phase": phase, "generations": generations}
                     if phase in {"DISCOVER", "SKIM"}:
@@ -1037,6 +1044,9 @@ class RunStore:
                 "total_hits": len(body["hits"]), "complete": complete,
                 "next_cursor": None if complete else f"{scan['id']}:{end}",
             }
+            if not db.execute("SELECT 1 FROM search_results WHERE scan_id=?", (scan["id"],)).fetchone():
+                self._event(db, run_id, "SEARCH_RECORDED", search_id=search_id, snapshot_id=worker_id,
+                            generation=generation, phase=phase, **tracing.correlation(run_id, fence_id))
             db.execute("INSERT INTO search_results VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                        (run_id, worker_id, search_id, *page_key, None if complete else end, encode(result)))
             return result
@@ -1082,6 +1092,26 @@ class RunStore:
                 raise ValueError("rubric is not part of the approved plan")
             if bound.get("task_id"):
                 claim = bound
+                plan = json.loads(locked["body"])
+                task = next(t for t in plan["tasks"] if t["task_id"] == claim["task_id"])
+                if task["depends_on"] and phase == "RESEARCH":
+                    candidates = [json.loads(r[0]) for r in db.execute(
+                        "SELECT body FROM claims WHERE run_id=?", (run_id,))]
+                    by_task = {}
+                    for candidate in candidates:
+                        if planning.bind(plan, candidate):
+                            by_task.setdefault(candidate["task_id"], []).extend(candidate["evidence_ids"])
+                    if any(not by_task.get(dep) for dep in task["depends_on"]):
+                        raise ValueError("record prerequisite evidence first")
+                    claim["prerequisite_evidence_ids"] = list(dict.fromkeys(
+                        key for dep in task["depends_on"] for key in by_task[dep]))
+                if phase == "RESEARCH":
+                    supplement = db.execute("""
+                        SELECT seq FROM events, json_each(events.body, '$.task_ids') AS t
+                        WHERE events.run_id=? AND events.type='SUPPLEMENT_STARTED' AND t.value=?
+                    """, (run_id, claim["task_id"])).fetchone()
+                    if supplement:
+                        claim["supplemented"] = True
             if claim["rubric"] not in allowed_rubrics:
                 raise ValueError("rubric is not part of the approved plan")
             evidence = []
@@ -1093,6 +1123,23 @@ class RunStore:
                     raise ValueError("evidence must belong to this Run and Snapshot")
                 evidence.append(json.loads(row["body"]))
             searches = self._claim_searches(db, run_id, worker_id, claim.get("search_ids", []))
+
+            if claim.get("supplemented"):
+                earlier = {r[0] for r in db.execute("""
+                    SELECT json_extract(body, '$.evidence_id') FROM events
+                    WHERE run_id=? AND seq<? AND type='EVIDENCE_RECORDED'
+                """, (run_id, supplement["seq"]))}
+                def location(item):
+                    return (item["path"], item["start_line"], item["end_line"])
+                previous = {location(json.loads(row["body"])) for row in db.execute(
+                    "SELECT id, body FROM evidence WHERE run_id=? AND worker_id=?", (run_id, worker_id))
+                    if row["id"] in earlier}
+                fresh_search = any(r[0] in claim.get("search_ids", []) for r in db.execute("""
+                    SELECT json_extract(body, '$.search_id') FROM events
+                    WHERE run_id=? AND seq>? AND type='SEARCH_RECORDED'
+                """, (run_id, supplement["seq"])))
+                if not fresh_search and all(location(item) in previous for item in evidence):
+                    raise ValueError("supplement requires a new source or search scope")
 
         if claim["scope"] == "NEGATIVE":
             if not any(is_complete_zero_hit(result) for result in searches):
@@ -1507,6 +1554,7 @@ class RunStore:
                            [(encode(claim), run_id, claim["claim_id"]) for claim in claims])
             for claim in claims:
                 self._event(db, run_id, "CLAIM_REVIEWED", claim_id=claim["claim_id"],
+                            task_ids=[claim["task_id"]] if claim.get("task_id") else [],
                             snapshot_id=claim["snapshot_id"], evidence_ids=claim["evidence_ids"],
                             revision=1 + int("initial_review" in claim), status=claim["status"],
                             **claim.get("review_trace", {}))
@@ -1514,6 +1562,12 @@ class RunStore:
 
     def seal(self, run_id, state, report):
         with self.transaction() as db:
+            for task in report.get("tasks", []):
+                self._event(db, run_id, "TASK_EVALUATED", task_ids=[task["task_id"]],
+                            snapshot_id=task["snapshot_id"], status=task["status"],
+                            plan_version=report.get("plan_version"), links=task["claim_ids"],
+                            reason_code="PREREQUISITE" if task["blocked_by"] else
+                            "MISSING_CRITERIA" if task["missing_criteria"] else task["status"])
             for verdict in report.get("verdicts", []):
                 self._event(db, run_id, "VERDICT_REVIEWED", verdict_id=verdict["verdict_id"],
                             status=verdict["status"], links=[key for side in verdict["sides"]

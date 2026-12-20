@@ -11,7 +11,7 @@ from packaging.specifiers import SpecifierSet
 
 from .snapshot_store import Entry, Snapshot, SnapshotError
 
-VERSION = "v3.1"
+VERSION = "v3.2"
 
 
 def fingerprint(value):

@@ -365,7 +365,9 @@ class Harness:
             "objectives": spec.get("objectives", []),
             **estimate,
         }
-        if (not plan["objectives"] and len(snapshots) == 2 and len(spec["rubric"]) > 1
+        if (not plan["objectives"] and len(snapshots) >= 2
+                and not all(any(k.startswith(s["repo_identity"].replace("/", "-") + "-") for s in snapshots)
+                            for k in spec["rubric"]) and len(spec["rubric"]) > 1
                 and not spec["hard_constraints"] and re.search(r"compare|对比|比较", spec["goal"], re.I)):
             try:
                 proposal = await self.model.structured(

@@ -56,7 +56,7 @@ def compile_plan(plan, version=1):
             by_dimension[task["dimension"]].append(task)
     validate(tasks)
     comparisons = [dict(dimension=key, requires=[t["task_id"] for t in group], required=True)
-                   for key, group in by_dimension.items() if len(group) == 2 and len(rows) == 2
+                   for key, group in by_dimension.items() if len(group) >= 2 and (len(rows) == 2 or scopes)
                    and all(t["required"] and t["rubric"] not in hard for t in group)]
     return dict(plan_version=version, tasks=tasks, comparisons=comparisons)
 
@@ -72,10 +72,35 @@ def bind(plan, claim):
     return False
 
 
+def custom_criteria(task):
+    criteria = task.get("completion_criteria", [])
+    if criteria in (["Cite direct source evidence"], ["Verify against bound source evidence"]):
+        return []
+    return criteria
+
+
+def required_comparisons(plan, verdicts):
+    missing = []
+    for group in plan.get("comparisons", []):
+        if not group["required"]:
+            continue
+        required = set(group["requires"])
+        sides = {t["snapshot_id"]: t["task_id"] for t in plan["tasks"] if t["task_id"] in required}
+        covered = set()
+        for v in verdicts:
+            if (v["status"] == "SUPPORTED" and v["rubric"] == group["dimension"]
+                    and v["kind"] in {"COMPARISON", "ANCHOR_GAP"}):
+                covered.update(sides[s["snapshot_id"]] for s in v["sides"]
+                               if s["snapshot_id"] in sides and s["claim_ids"] and s["evidence_ids"])
+        if required - covered:
+            missing.append({**group, "missing_task_ids": sorted(required - covered)})
+    return missing
+
+
 def outcomes(plan, claims):
     tasks = plan.get("tasks", [])
     by_id = {t["task_id"]: t for t in tasks}
-    states = {}
+    states, details = {}, {}
     for key in TopologicalSorter({k: t["depends_on"] for k, t in by_id.items()}).static_order():
         task = by_id[key]
         matches = [c for c in claims if c.get("task_id") == key]
@@ -83,6 +108,11 @@ def outcomes(plan, claims):
         if blocked:
             for claim in matches:
                 claim.update(status="INSUFFICIENT", review_notes="Unverified prerequisite")
-        states[key] = ("BLOCKED" if blocked else "SATISFIED" if any(c["status"] == "SUPPORTED" for c in matches)
+        supported = [c for c in matches if c["status"] == "SUPPORTED"]
+        met = {i for c in supported for i in c.get("met_criteria", [])}
+        missing = [text for i, text in enumerate(custom_criteria(task), 1) if i not in met]
+        states[key] = ("BLOCKED" if blocked else "SATISFIED" if supported and not missing
                        else "UNVERIFIED" if matches else "UNANSWERED")
-    return [dict(t, status=states[t["task_id"]]) for t in tasks]
+        details[key] = dict(status=states[key], blocked_by=blocked, missing_criteria=missing,
+                            claim_ids=[c["claim_id"] for c in supported])
+    return [{**t, **details[t["task_id"]]} for t in tasks]

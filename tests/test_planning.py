@@ -51,3 +51,41 @@ def test_applicability_and_empty_answer():
 def test_bad_dependencies(other):
     with pytest.raises(ValueError):
         validate([dict(task_id="a", depends_on=["b"]), dict(task_id="b", depends_on=[other])])
+
+
+def test_partial_criteria_block_dependents_and_cover_all_comparison_sides():
+    from repo_research.planning import required_comparisons
+    tasks = [dict(task_id=k, snapshot_id=k, required=True, depends_on=[],
+                  completion_criteria=["entry", "connection"]) for k in "abc"]
+    tasks[1]["depends_on"] = ["a"]
+    plan = dict(tasks=tasks, comparisons=[dict(required=True, requires=list("abc"), dimension="call")])
+    claims = [dict(claim_id=k, task_id=k, status="SUPPORTED", met_criteria=[1]) for k in "ab"]
+    first, second, _ = outcomes(plan, claims)
+    assert first["missing_criteria"] == ["connection"]
+    assert second["blocked_by"] == ["a"] and claims[1]["status"] == "INSUFFICIENT"
+    claims.append(dict(claim_id="more", task_id="a", status="SUPPORTED", met_criteria=[2]))
+    assert outcomes(plan, claims)[0]["status"] == "SATISFIED"
+    sides = [dict(snapshot_id=k, claim_ids=[k], evidence_ids=[k]) for k in "ab"]
+    verdict = dict(status="SUPPORTED", rubric="call", kind="COMPARISON", sides=sides)
+    assert required_comparisons(plan, [verdict])[0]["missing_task_ids"] == ["c"]
+
+
+def test_batch_reserves_unique_blobs_before_read(data_dir, remote, monkeypatch):
+    from repo_research.snapshot_store import SnapshotStore
+    bare, commit = remote
+    store = SnapshotStore(data_dir, lambda _: str(bare))
+    snapshot = store.import_snapshot("a/b", commit)
+    entries, _ = store.entries(snapshot)
+    first, second = entries["README.md"], entries["module.py"]
+    expected = [store.lines(snapshot, e) for e in (first, second)]
+    reservations = []
+    original = store._blobs
+
+    def observed(directory, sizes, consume):
+        assert reservations == [sum(sizes.values())]
+        assert list(sizes) == [first.oid, second.oid]
+        return original(directory, sizes, consume)
+
+    monkeypatch.setattr(store, "_blobs", observed)
+    result = store.read_batch(snapshot, [first, second, first], reservations.append)
+    assert list(result.values()) == expected

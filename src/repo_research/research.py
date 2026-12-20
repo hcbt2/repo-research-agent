@@ -169,9 +169,11 @@ class Research:
                 claim.update(status="INSUFFICIENT", review_notes="Missing receipt or source on recovery.")
         outcomes = planning.outcomes(plan, claims)
         for item in results:
-            if item["coverage_status"] == "EVIDENCED" and not any(
+            required_gap = any(t["required"] and t["status"] != "SATISFIED"
+                               for t in outcomes if t["snapshot_id"] == item["snapshot_id"])
+            if item["coverage_status"] == "EVIDENCED" and (required_gap or not any(
                 c["snapshot_id"] == item["snapshot_id"] and c["status"] == "SUPPORTED" for c in claims
-            ):
+            )):
                 item.update(coverage("UNRESOLVED"))
         report, synthesis_incomplete = await synthesize(self.model, run_id, plan, results, claims, verified)
         report["tasks"] = outcomes
@@ -194,11 +196,7 @@ class Research:
              "status": "REUSED" if c["status"] == "SUPPORTED" else "INVALIDATED"}
             for c in claims if c.get("inherited_from_claim_id")
         )
-        report["missing_comparisons"] = [group for group in plan.get("comparisons", [])
-            if group["required"] and not any(
-                v["status"] == "SUPPORTED" and v["rubric"] == group["dimension"]
-                and v["kind"] in {"COMPARISON", "ANCHOR_GAP"} for v in report["verdicts"]
-            )]
+        report["missing_comparisons"] = planning.required_comparisons(plan, report["verdicts"])
         report["claim_verification"] = [
             {key: claim[key] for key in ("claim_id", "snapshot_id", "rubric", "status", "repair_count", "evidence_ids",
                                         "verification", "review_trace", "review_notes", "initial_review", "constraint_status") if key in claim}
@@ -234,6 +232,7 @@ class Research:
             "record_claim. Do not cite broad 100-line windows or unrelated manifest files (such as pyproject.toml) "
             "for code-behavior rubrics. "
             "Limit any absence claim to the literal and path coverage established by its search. "
+            "Record prerequisite claims first. Use only new sources or a new search scope when supplementing. "
             "Finish when research is complete."
         )
         packet = {key: plan[key] for key in ("goal", "rubric", "hard_constraints")}
@@ -292,6 +291,8 @@ class Research:
         if "tasks" in plan:
             packet["tasks"] = [t for t in plan["tasks"] if t["snapshot_id"] == snapshot.snapshot_id]
             packet["rubric"] = [t["rubric"] for t in packet["tasks"]]
+        if snapshot_data.get("prerequisite_evidence_ids"):
+            packet["prerequisite_evidence_ids"] = snapshot_data["prerequisite_evidence_ids"]
         history = [
             {"role": "system", "content": instructions},
             {"role": "user", "content": encode({
@@ -387,6 +388,27 @@ class Research:
             calls = validated_calls(output, seen_calls)
             tool_outputs = []
             reads = {}
+            batch = {}
+            if not final:
+                requested = {}
+                for call in calls:
+                    if call["name"] != "read":
+                        continue
+                    try:
+                        path = ReadInput.model_validate_json(call["arguments"]).path
+                    except ValidationError:
+                        continue
+                    if path in entries:
+                        requested[call["arguments"]] = entries[path]
+                if len(requested) > 1:
+                    def reserve(amount):
+                        if not self.store.reserve_research_bytes(run_id, worker_id, generation, amount):
+                            raise BudgetExhausted("Repository source byte limit reached")
+                    try:
+                        batch = await asyncio.to_thread(self.snapshots.read_batch, snapshot,
+                                                        list(requested.values()), reserve)
+                    except SnapshotError as exc:
+                        batch = {entry.oid: exc for entry in requested.values()}
             for call in calls:
                 if final and call["name"] != "record_claim":
                     payload = {"error": "tool is unavailable"}
@@ -394,7 +416,7 @@ class Research:
                     payload = reads[call["arguments"]].copy()
                 else:
                     payload = await self.tool(run_id, snapshot, entries, excluded, call,
-                                              raw=raw, generation=generation)
+                                              raw=raw, generation=generation, batch=batch)
                     if call["name"] == "read":
                         reads[call["arguments"]] = payload.copy()
                 if call["name"] in {"list", "search", "read", "retrieve"} and "error" not in payload:
@@ -423,7 +445,7 @@ class Research:
             retained = output + tool_outputs
 
     async def tool(self, run_id, snapshot, entries, excluded, call, *, raw, generation,
-                   phase="RESEARCH", repair_target=None, actor_id=None):
+                   phase="RESEARCH", repair_target=None, actor_id=None, batch=None):
         name = call["name"]
         if name not in TOOL_SCHEMAS:
             return {"error": "tool is unavailable"}
@@ -454,7 +476,11 @@ class Research:
                     return await asyncio.to_thread(
                         self.snapshots.read, snapshot, args.path, args.start_line, args.end_line
                     )
-                lines = await asyncio.to_thread(self.snapshots.lines, snapshot, entry, reserve_bytes=reserve)
+                lines = (batch or {}).get(entry.oid)
+                if isinstance(lines, SnapshotError):
+                    raise lines
+                if lines is None:
+                    lines = await asyncio.to_thread(self.snapshots.lines, snapshot, entry, reserve_bytes=reserve)
                 fragment = self.snapshots.slice(snapshot, entry, lines, args.start_line, args.end_line)
                 evidence = self.store.mint(run_id, snapshot.snapshot_id, phase, fragment,
                                            generation=generation, actor_id=actor_id)

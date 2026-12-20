@@ -9,7 +9,7 @@ from test_app import completed, structured_message
 from test_search_proof import finish, run_plan
 
 
-@pytest.mark.parametrize("answer", [False, True])
+@pytest.mark.parametrize("answer", [False, True, "repeat_skim"])
 def test_empty_deep_turn_has_exactly_one_recovery_opportunity(data_dir, remote, answer):
     bare, commit = remote
     calls = []
@@ -28,13 +28,16 @@ def test_empty_deep_turn_has_exactly_one_recovery_opportunity(data_dir, remote, 
                                          message_id="review")]
         elif answer and calls.count("research") == 2:
             output = [dict(type="function_call", name="read", call_id="read",
-                           arguments=json.dumps(dict(path="README.md", start_line=3, end_line=3)))]
+                           arguments=json.dumps(dict(path="README.md" if answer == "repeat_skim" else "module.py",
+                                                     start_line=3, end_line=3)))]
         elif answer and calls.count("research") == 3:
             evidence = json.loads(body["input"][-1]["output"])["evidence_id"]
             output = [dict(type="function_call", name="record_claim", call_id="claim",
-                           arguments=json.dumps(dict(rubric="architecture", statement="README says hello.",
+                           arguments=json.dumps(dict(rubric="architecture", statement="The third line contains third.",
                                                      evidence_ids=[evidence])))]
         else:
+            if answer == "repeat_skim" and calls.count("research") == 4:
+                assert "new source" in body["input"][-1]["output"]
             output = finish()
         return httpx.Response(200, text=completed(output))
 
@@ -42,9 +45,10 @@ def test_empty_deep_turn_has_exactly_one_recovery_opportunity(data_dir, remote, 
                                model_transport=httpx.MockTransport(respond))) as client:
         result = run_plan(client, repositories=[dict(repo_identity="a/b", ref=commit, depth="DEEP")])
         events = client.get("/runs/" + result["run_id"] + "/events").json()
+    recovered = answer is True
     assert sum(e["type"] == "SUPPLEMENT_STARTED" for e in events) == 1
-    assert result["state"] == ("DONE" if answer else "PARTIAL")
-    assert result["report"]["coverage"][0]["coverage_status"] == ("EVIDENCED" if answer else "UNRESOLVED")
-    assert result["report"]["tasks"][0]["status"] == ("SATISFIED" if answer else "UNANSWERED")
+    assert result["state"] == ("DONE" if recovered else "PARTIAL")
+    assert result["report"]["coverage"][0]["coverage_status"] == ("EVIDENCED" if recovered else "UNRESOLVED")
+    assert result["report"]["tasks"][0]["status"] == ("SATISFIED" if recovered else "UNANSWERED")
     assert calls.count("research") == (4 if answer else 2)
     assert result["budget"]["reserved_micro"] == 0

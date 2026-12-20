@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from .context_governance import utf8_prefix
-from . import tracing, fact_extractors
+from . import tracing, fact_extractors, planning
 from .contracts import Label, Payload, REPOSITORY_DATA_POLICY
 from .model_client import BudgetExhausted, ModelError
 from .run_store import is_complete_zero_hit
@@ -47,6 +47,7 @@ def review_searches(searches):
 class ClaimReview(Payload):
     status: Literal["SUPPORTED", "CONTRADICTED", "INSUFFICIENT"]
     evidence_ids: list[Label] = Field(default_factory=list)
+    met_criteria: list[Annotated[int, Field(strict=True, ge=1)]] = Field(default_factory=list)
     review_notes: Annotated[str, Field(min_length=1, max_length=1200)]
     constraint_status: Literal["MET", "UNMET", "UNKNOWN"] = "UNKNOWN"
 
@@ -115,8 +116,11 @@ async def review_claim(model, claim, proof, peers, requirement, *, original=None
             "If a locked constraint is supplied, return MET or UNMET only if the verified claim and "
             "source establish compliance or violation, otherwise return UNKNOWN. "
             "Return evidence_ids supporting or refuting the claim. Check all links and conditions. "
+            "Return met_criteria as 1-based indices of objective.completion_criteria proven in full "
+            "by this claim and its cited source. Omit partial matches. "
             "Keep review_notes concise (1-3 sentences, under 1200 characters).",
             {"hard_constraint": requirement, "goal": (plan or {}).get("goal"),
+             "prerequisite_evidence_ids": claim.get("prerequisite_evidence_ids", []),
              "objective": next((t for t in (plan or {}).get("tasks", [])
                                 if t["task_id"] == claim.get("task_id")), None), "repository_data": {
                 "claim": {key: claim[key] for key in fields},
@@ -133,6 +137,8 @@ async def review_claim(model, claim, proof, peers, requirement, *, original=None
             "claim_review", ClaimReview,
         )
         claim["review_trace"] = tracing.correlation(claim["run_id"])
+        if (review.met_criteria and not review.evidence_ids):
+            return None, "Criteria require explicit evidence."
         if (set(review.evidence_ids) - set(claim["evidence_ids"])
                 or (review.status == "SUPPORTED" and "evidence_ids" in review.model_fields_set
                     and set(review.evidence_ids) != set(claim["evidence_ids"]))
@@ -146,6 +152,7 @@ async def review_claim(model, claim, proof, peers, requirement, *, original=None
 async def verify(store, snapshots, model, plan, results, claims, evidence, repair):
     result_by_id = {item["snapshot_id"]: item for item in results}
     requirements = hard_rubrics(plan)
+    tasks = {t["task_id"]: t for t in plan.get("tasks", [])}
     checked = {}
     proofs = {}
     groups = defaultdict(list)
@@ -154,6 +161,7 @@ async def verify(store, snapshots, model, plan, results, claims, evidence, repai
         claim.pop("review_trace", None)
         claim.pop("constraint_status", None)
         claim.pop("fact", None)
+        claim.pop("met_criteria", None)
         claim["status"] = "INSUFFICIENT"
         proof = await asyncio.to_thread(
             mechanical_check, store, snapshots, result_by_id, claim, evidence, checked,
@@ -174,7 +182,8 @@ async def verify(store, snapshots, model, plan, results, claims, evidence, repai
         direct = None
         if len(proof[0]) == 1 and claim["scope"] in {"LOCAL", "GLOBAL"}:
             direct = await asyncio.to_thread(fact_extractors.check, snapshots, proof[0][0], claim["statement"])
-        forced = requirement or peers or claim["rubric"] in plan.get("semantic_review_rubrics", [])
+        task = tasks.get(claim.get("task_id"), {})
+        forced = planning.custom_criteria(task) or task.get("depends_on") or requirement or peers or claim["rubric"] in plan.get("semantic_review_rubrics", [])
         expected = fact_extractors.receipt(claim, proof[0], plan, "semantic")
         if direct is False or (direct is True and not forced):
             claim.update(status="SUPPORTED" if direct else "CONTRADICTED",
@@ -188,7 +197,9 @@ async def verify(store, snapshots, model, plan, results, claims, evidence, repai
             apply_review(claim, requirement, review, notes)
             if (review and review.status != "SUPPORTED" and claim["repair_count"] == 0
                     and store.control(claim["run_id"]) != "stop"
+                    and claim.get("task_id", claim["claim_id"]) not in attempted
                     and not store.supplemented(claim["run_id"], claim.get("task_id"))):
+                attempted.add(claim.get("task_id", claim["claim_id"]))
                 await repair_claim(store, snapshots, model, plan, result_by_id, claim, proof, peers,
                                    requirement, checked, repair)
             claim["verification"] = fact_extractors.receipt(
@@ -202,7 +213,32 @@ async def verify(store, snapshots, model, plan, results, claims, evidence, repai
         for claim in claims:
             batches[claim["snapshot_id"], claim["rubric"]].append(claim)
 
+        attempted = {c.get("task_id", c["claim_id"]) for c in claims
+                     if c.get("initial_review") or c.get("repair_count")}
+        completed = {c["task_id"]: asyncio.Event() for c in claims if c.get("task_id")}
+
         async def check_batch(batch):
+            task_id = batch[0].get("task_id")
+            try:
+                for dep in tasks.get(task_id, {}).get("depends_on", []):
+                    if dep not in completed:
+                        return
+                    await completed[dep].wait()
+                    prerequisites = [c for c in claims if c.get("task_id") == dep]
+                    if planning.outcomes({"tasks": [{**tasks[dep], "depends_on": []}]},
+                                         prerequisites)[0]["status"] != "SATISFIED":
+                        return
+                    valid_ids = {k for c in prerequisites if c["status"] == "SUPPORTED" for k in c["evidence_ids"]}
+                    for item in batch:
+                        if not valid_ids.intersection(item.get("prerequisite_evidence_ids", [])):
+                            item["review_notes"] = "Prerequisite evidence no longer valid."
+                            proofs.pop(item["claim_id"], None)
+                await check_ready(batch)
+            finally:
+                if task_id in completed:
+                    completed[task_id].set()
+
+        async def check_ready(batch):
             ids = list(dict.fromkeys(c["task_id"] for c in batch if c.get("task_id")))
             async with scheduler.work(batch[0]["snapshot_id"], ids, plan.get("plan_version")):
                 for claim in batch:
@@ -223,6 +259,7 @@ async def verify(store, snapshots, model, plan, results, claims, evidence, repai
 
 
 def apply_review(claim, requirement, review, notes):
+    claim["met_criteria"] = review.met_criteria if review and review.status == "SUPPORTED" else []
     claim.update(status=review.status if review else "INSUFFICIENT", review_notes=notes)
     if requirement:
         claim["constraint_status"] = review.constraint_status if review else "UNKNOWN"
