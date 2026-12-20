@@ -7,6 +7,7 @@ import sqlite3
 import time
 from uuid import uuid4
 
+from . import tracing
 from .contracts import Conflict, ContextOptions, PlanDraft, ResearchDraft, RunInput, SchedulingOptions, SpecifiedDraft
 from .snapshot_store import EXCLUDED_REASONS, Snapshot, SnapshotError, is_authoritative_path
 
@@ -302,6 +303,12 @@ class RunStore:
 
     @staticmethod
     def _event(db, event_run_id, kind, **body):
+        body.setdefault("trace_id", event_run_id)
+        body.setdefault("span_id", body.get("attempt_id") if kind.startswith("ATTEMPT_") else new_id())
+        body.setdefault("parent_span_id", body.get("attempt_id") if not kind.startswith("ATTEMPT_") and
+                        body.get("attempt_id") else event_run_id)
+        if tracing.tasks.get():
+            body.setdefault("task_ids", list(tracing.tasks.get()))
         db.execute("""
             INSERT INTO events(run_id, seq, type, body, created_ms)
             SELECT ?, COALESCE(MAX(seq), 0) + 1, ?, ?, ? FROM events WHERE run_id = ?
@@ -467,9 +474,9 @@ class RunStore:
         with self.transaction(write=False) as db:
             state = self._run(db, run_id)["state"]
             events = [
-                {"seq": row["seq"], "type": row["type"], **json.loads(row["body"])}
+                {"seq": row["seq"], "created_ms": row["created_ms"], "type": row["type"], **json.loads(row["body"])}
                 for row in db.execute("""
-                    SELECT seq, type, body FROM events WHERE run_id = ? AND seq > ? ORDER BY seq LIMIT ?
+                    SELECT seq, type, body, created_ms FROM events WHERE run_id = ? AND seq > ? ORDER BY seq LIMIT ?
                 """, (run_id, after, limit))
             ]
             return events, state in TERMINAL_RUNS
@@ -875,6 +882,9 @@ class RunStore:
             returned = [item["call_id"] for item in tool_outputs if item.get("type") == "function_call_output"]
             if calls != returned or len(returned) != len(tool_outputs) or len(set(calls)) != len(calls):
                 raise ValueError("Responses tool protocol items must be committed in pairs")
+            for metadata in tracing.tools(output, tool_outputs):
+                self._event(db, run_id, "TOOL_FINISHED", worker_id=worker_id, generation=generation,
+                            phase=phase, **metadata, **tracing.correlation(run_id, worker_id))
             column = "research_history" if phase == "RESEARCH" else "history"
             row = db.execute(f"SELECT {column} FROM workers WHERE run_id = ? AND id = ?",
                              (run_id, worker_id)).fetchone()
@@ -915,6 +925,9 @@ class RunStore:
                         return existing
             db.execute("INSERT INTO evidence VALUES (?, ?, ?, ?)",
                        (run_id, worker_id, evidence_id, encode(evidence)))
+            self._event(db, run_id, "EVIDENCE_RECORDED", worker_id=actor_id or worker_id,
+                        snapshot_id=worker_id, generation=generation, phase=phase, evidence_id=evidence_id,
+                        **tracing.correlation(run_id, actor_id or worker_id))
         return evidence
 
     def search(self, run_id, worker_id, args, scan_snapshot, *, generation, phase="RESEARCH", actor_id=None):
@@ -1052,6 +1065,9 @@ class RunStore:
                     "source": "DEEP" if phase == "RESEARCH" else "SKIM",
                 }),
             ))
+            self._event(db, run_id, "CLAIM_RECORDED", claim_id=claim_id, revision=1, snapshot_id=worker_id,
+                        evidence_ids=claim["evidence_ids"], generation=generation, phase=phase,
+                        **tracing.correlation(run_id, fence_id))
             return claim_id
 
     @staticmethod
@@ -1078,6 +1094,8 @@ class RunStore:
         revised = {**original, **claim, "source": "DEEP", "repair_count": 1, "status": "INSUFFICIENT"}
         db.execute("UPDATE claims SET body = ? WHERE run_id = ? AND worker_id = ? AND id = ?",
                    (encode(revised), *key))
+        RunStore._event(db, run_id, "REPAIR_FINISHED", claim_id=claim_id, revision=2, snapshot_id=worker_id,
+                        evidence_ids=claim["evidence_ids"], **tracing.correlation(run_id, "repair:" + claim_id))
         return claim_id
 
     def reserve(self, run_id, worker_id, input_estimate, max_output, *, generation):
@@ -1121,7 +1139,7 @@ class RunStore:
             """, (cost, tokens, run_id))
             self._event(db, run_id, "ATTEMPT_RESERVED", attempt_id=attempt, worker_id=worker_id,
                         reserved_micro=cost, input_estimate=input_estimate, max_output_tokens=max_output,
-                        generation=generation)
+                        generation=generation, phase=run["state"], **tracing.purpose.get())
             return attempt
 
     def _attempt(self, db, run_id, attempt_id, generation):
@@ -1349,10 +1367,20 @@ class RunStore:
             self._require(db, run_id, "VERIFY")
             db.executemany("UPDATE claims SET body = ? WHERE run_id = ? AND id = ?",
                            [(encode(claim), run_id, claim["claim_id"]) for claim in claims])
+            for claim in claims:
+                self._event(db, run_id, "CLAIM_REVIEWED", claim_id=claim["claim_id"],
+                            snapshot_id=claim["snapshot_id"], evidence_ids=claim["evidence_ids"],
+                            revision=1 + int("initial_review" in claim), status=claim["status"],
+                            **claim.get("review_trace", {}))
             self._transition(db, run_id, "VERIFY", "SYNTHESIZE")
 
     def seal(self, run_id, state, report):
         with self.transaction() as db:
+            for verdict in report.get("verdicts", []):
+                self._event(db, run_id, "VERDICT_REVIEWED", verdict_id=verdict["verdict_id"],
+                            status=verdict["status"], links=[key for side in verdict["sides"]
+                                                            for key in side["claim_ids"]],
+                            **verdict.get("review_trace", {}))
             self._transition(db, run_id, "SYNTHESIZE", state)
             db.execute("UPDATE runs SET report = ? WHERE id = ?", (json.dumps(report, ensure_ascii=False, separators=(",", ":")), run_id))
 

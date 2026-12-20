@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from .context_governance import utf8_prefix
+from . import tracing
 from .contracts import Label, Payload, REPOSITORY_DATA_POLICY
 from .model_client import BudgetExhausted, ModelError
 from .run_store import is_complete_zero_hit
@@ -126,6 +127,7 @@ async def review_claim(model, claim, proof, peers, requirement, *, original=None
             }},
             "claim_review", ClaimReview,
         )
+        claim["review_trace"] = tracing.correlation(claim["run_id"])
         return review, review.review_notes
     except ModelError as exc:
         return None, str(exc)

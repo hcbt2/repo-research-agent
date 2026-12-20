@@ -1,0 +1,107 @@
+[
+  {
+    "case_id": "blind-config",
+    "research": {
+      "goal": "Which entry point starts the black CLI?",
+      "rubric": [
+        "config"
+      ],
+      "repositories": [
+        {
+          "repo_identity": "psf/black",
+          "ref": "1b2427a2b785cc4aac97c19bb4b9a0de063f9547",
+          "depth": "DEEP"
+        }
+      ],
+      "budget_micro": 25000,
+      "token_limit": 150000,
+      "verify_floor_micro": 3500,
+      "synthesize_floor_micro": 3500
+    }
+  },
+  {
+    "case_id": "blind-chain",
+    "research": {
+      "goal": "Trace Session.get through request preparation into send. Where is redirect policy set?",
+      "rubric": [
+        "chain"
+      ],
+      "repositories": [
+        {
+          "repo_identity": "psf/requests",
+          "ref": "0e322af87745eff34caffe4df68456ebc20d9068",
+          "depth": "DEEP"
+        }
+      ],
+      "budget_micro": 25000,
+      "token_limit": 150000,
+      "verify_floor_micro": 3500,
+      "synthesize_floor_micro": 3500
+    }
+  },
+  {
+    "case_id": "blind-compare",
+    "research": {
+      "goal": "Compare how an unknown filter and an invalid version string are reported.",
+      "rubric": [
+        "compare"
+      ],
+      "repositories": [
+        {
+          "repo_identity": "pallets/jinja",
+          "ref": "877f6e51be8e1765b06d911cfaa9033775f051d1",
+          "depth": "DEEP"
+        },
+        {
+          "repo_identity": "pypa/packaging",
+          "ref": "d8e3b31b734926ebbcaff654279f6855a73e052f",
+          "depth": "DEEP"
+        }
+      ],
+      "budget_micro": 25000,
+      "token_limit": 150000,
+      "verify_floor_micro": 3500,
+      "synthesize_floor_micro": 3500
+    }
+  },
+  {
+    "case_id": "blind-adversarial",
+    "research": {
+      "goal": "Test the hypothesis that enabling testing always enables debug mode.",
+      "rubric": [
+        "adversarial"
+      ],
+      "repositories": [
+        {
+          "repo_identity": "pallets/flask",
+          "ref": "ab8149664182b662453a563161aa89013c806dc9",
+          "depth": "DEEP"
+        }
+      ],
+      "budget_micro": 25000,
+      "token_limit": 150000,
+      "verify_floor_micro": 3500,
+      "synthesize_floor_micro": 3500
+    }
+  },
+  {
+    "case_id": "blind-migration",
+    "research": {
+      "goal": "How should an application migrate from before_first_request? Check if the hook exists at this commit.",
+      "rubric": [
+        "migration"
+      ],
+      "repositories": [
+        {
+          "repo_identity": "pallets/flask",
+          "ref": "ab8149664182b662453a563161aa89013c806dc9",
+          "depth": "DEEP"
+        }
+      ],
+      "budget_micro": 25000,
+      "token_limit": 150000,
+      "verify_floor_micro": 3500,
+      "synthesize_floor_micro": 3500
+    }
+  }
+]

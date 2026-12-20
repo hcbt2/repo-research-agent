@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
+from . import tracing
 from .contracts import Label, Payload, REPOSITORY_DATA_POLICY, SYNTHESIS_SAFE_TOKEN_LIMIT
 from .model_client import ModelError
 from .run_store import encode, new_id
@@ -329,6 +330,7 @@ async def gate(model, run_id, plan, proposal, snapshots, screening, supported, e
                      }},
                     "verdict_review", VerdictReview,
                 )
+                verdict["review_trace"] = tracing.correlation(run_id)
                 verdict["review_notes"] = reviewed.review_notes
                 if reviewed.status != "SUPPORTED":
                     status, reason = "DOWNGRADED", "Independent review did not support this verdict."

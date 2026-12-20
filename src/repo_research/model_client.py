@@ -2,6 +2,8 @@ import json
 from contextvars import ContextVar
 
 import httpx
+
+from . import tracing
 from pydantic import ValidationError
 
 from .run_store import encode, new_id
@@ -185,10 +187,14 @@ class ModelClient:
         rate = self.research_rate.get()
         if rate is not None:
             await rate.acquire()
+        tracing.request.set(None)
+        tracing.purpose.set({"purpose": (options.get("text_format") or {}).get("name", "tools"),
+                             "model": self.model})
         attempt = ledger.reserve(run_id, worker_id, input_estimate, max_output, generation=generation)
         if attempt is None:
             raise BudgetExhausted("model attempt exceeds available budget or token limit")
 
+        tracing.request.set((run_id, worker_id, attempt))
         terminal = None
         usage = None
         estimate = OutputEstimate()

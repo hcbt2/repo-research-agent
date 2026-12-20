@@ -109,8 +109,9 @@ def create_app(
         return request.app.state.harness.store.get(run_id)
 
     @app.get("/runs/{run_id}/events")
-    async def events(request: Request, run_id: str, after: int = Query(default=0, ge=0, le=2**63 - 1)):
-        return request.app.state.harness.store.events(run_id, after)
+    async def events(request: Request, run_id: str, after: int = Query(default=0, ge=0, le=2**63 - 1),
+                     limit: int | None = Query(default=None, ge=1, le=1000)):
+        return request.app.state.harness.store.event_batch(run_id, after, limit or -1)[0]
 
     @app.get("/runs/{run_id}/events/stream")
     async def stream_events(request: Request, run_id: str,
