@@ -362,6 +362,16 @@ class SkimOutput(Payload):
     information_gaps: list[str]
     claims: list[ClaimInput]
 
+    @field_validator("claims", mode="before")
+    @classmethod
+    def discard_unverified_hints(cls, claims):
+        # Skim hints are never proof. A numeric line or list in optional metadata
+        # must not discard unrelated claims. Verification reads the source again.
+        if not isinstance(claims, list):
+            return claims
+        return [{k: v for k, v in c.items() if k != "fact"} if isinstance(c, dict) else c
+                for c in claims]
+
 
 class CheckpointOutput(Payload):
     summary: Annotated[str, Field(min_length=1, max_length=1000)]

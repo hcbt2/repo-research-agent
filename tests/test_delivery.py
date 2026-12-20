@@ -79,3 +79,19 @@ def test_untrusted_skim_task_id_cannot_override_the_approved_plan(data_dir, remo
     task, = result["report"]["tasks"]
     assert task["status"] == "SATISFIED"
     assert "not-approved" not in json.dumps(result["report"])
+
+
+def test_non_string_skim_hints_cannot_reject_siblings_or_replace_proof():
+    from pydantic import ValidationError
+    from repo_research.contracts import SkimOutput
+
+    claim = dict(rubric="python", statement="Requires Python >=3.10", evidence_ids=["source"])
+    data = dict(positioning="", technology_stack=[], information_gaps=[], hard_constraint_assessment=[],
+                claims=[dict(claim, fact={"line": 3, "paths": ["setup.cfg"]}), claim])
+    result = SkimOutput.model_validate(data)
+    assert len(result.claims) == 2
+    assert result.claims[0].fact is None
+    assert result.claims[0].statement == claim["statement"]
+    for invalid in (dict(evidence_ids=[]), dict(statement=""), dict(unauthorized=True)):
+        with pytest.raises(ValidationError):
+            SkimOutput.model_validate({**data, "claims": [{**data["claims"][0], **invalid}]})
