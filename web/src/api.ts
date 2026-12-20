@@ -21,7 +21,7 @@ export class ApiError extends Error {
   }
 }
 
-async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+export async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
@@ -134,8 +134,8 @@ export async function fetchTelemetry(runId: string): Promise<TelemetryResponse> 
   return requestJson(`/runs/${encodeURIComponent(runId)}/telemetry`);
 }
 
-export async function fetchEvents(runId: string, after = 0): Promise<RunEvent[]> {
-  return requestJson(`/runs/${encodeURIComponent(runId)}/events?after=${after}`);
+export async function fetchEvents(runId: string, after = 0, limit = 300): Promise<RunEvent[]> {
+  return requestJson(`/runs/${encodeURIComponent(runId)}/events?after=${after}&limit=${limit}`);
 }
 
 export async function createFollowUp(

@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 import httpx
 from pydantic import ValidationError
 
+from .contracts import Settings
 from .contracts import Conflict, Decision, FollowUpInput, RunInput, SessionInput, SpecUpdate
 from .discovery import GitHubDiscovery, github_client
 from .followup import FollowUpLedger, ask_followup
@@ -75,6 +76,14 @@ def create_app(
     async def conflict(request: Request, error: Conflict):
         return JSONResponse({"detail": str(error)}, status_code=409)
 
+    @app.get("/settings")
+    async def settings(request: Request):
+        return request.app.state.harness.store.settings()
+
+    @app.put("/settings")
+    async def update_settings(request: Request, payload: Settings):
+        return request.app.state.harness.store.settings(payload)
+
     @app.post("/sessions", status_code=201)
     async def create_session(request: Request, payload: SessionInput | None = None):
         return request.app.state.harness.store.create_session(payload.mode if payload else "SPECIFIED")
@@ -109,8 +118,9 @@ def create_app(
         return request.app.state.harness.store.get(run_id)
 
     @app.get("/runs/{run_id}/events")
-    async def events(request: Request, run_id: str, after: int = Query(default=0, ge=0, le=2**63 - 1)):
-        return request.app.state.harness.store.events(run_id, after)
+    async def events(request: Request, run_id: str, after: int = Query(default=0, ge=0, le=2**63 - 1),
+                     limit: int | None = Query(default=None, ge=1, le=1000)):
+        return request.app.state.harness.store.event_batch(run_id, after, limit or -1)[0]
 
     @app.get("/runs/{run_id}/events/stream")
     async def stream_events(request: Request, run_id: str,

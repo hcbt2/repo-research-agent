@@ -193,7 +193,27 @@ class SchedulingOptions(Payload):
     max_repo_seconds: Annotated[float, Field(gt=0, le=3600)] = 120
 
 
+class Objective(Payload):
+    task_id: Label
+    repository: Label
+    rubric: Label
+    dimension: Label
+    objective: Label
+    required: bool = True
+    depends_on: list[Label] = Field(default_factory=list)
+    completion_criteria: list[Label] = Field(default_factory=lambda: ["Cite direct source evidence"], min_length=1)
+
+
+class ScopeProposal(Payload):
+    objectives: list[Objective] = Field(min_length=1, max_length=100)
+
+
+class Settings(Payload):
+    budget_micro: Money | None = None
+
+
 class RunInput(ContextOptions, SchedulingOptions):
+    objectives: list[Objective] = Field(default_factory=list)
     mode: Mode | None = None
     baseline_run_id: Label | None = None
     background: bool = False
@@ -206,10 +226,10 @@ class RunInput(ContextOptions, SchedulingOptions):
     anchor: AnchorInput | None = None
     candidate_depth: Literal["SKIM", "DEEP"] | None = None
     price_book: PriceBook = Field(default_factory=default_price_book)
-    budget_micro: Money
+    budget_micro: Money = 250_000
     verify_floor_micro: Money = 0
     synthesize_floor_micro: Money = 0
-    token_limit: Annotated[int, Field(strict=True, gt=0, le=MAX_INT)]
+    token_limit: Annotated[int, Field(strict=True, gt=0, le=MAX_INT)] = 400_000
 
     synthesis_safe_token_limit: Annotated[int, Field(strict=True, gt=0, le=SYNTHESIS_SAFE_TOKEN_LIMIT)] = (
         SYNTHESIS_SAFE_TOKEN_LIMIT
@@ -245,6 +265,15 @@ class RunInput(ContextOptions, SchedulingOptions):
                 raise ValueError("rubric entries must be unique")
             if self.anchor or self.queries or self.message is not None or self.candidate_depth:
                 raise ValueError("specified mode does not accept discovery or anchor fields")
+            if self.objectives:
+                from .planning import validate
+                scopes = [item.model_dump() for item in self.objectives]
+                if any(item.rubric not in self.rubric or
+                       sum(repo.repo_identity == item.repository for repo in self.repositories) != 1
+                       for item in self.objectives):
+                    raise ValueError("each objective requires a unique repository and approved rubric")
+                validate(scopes)
+                limits["objectives"] = scopes
             return {**limits, "mode": mode, "goal": self.goal, "rubric": self.rubric,
                     "hard_constraints": self.hard_constraints,
                     "repositories": [repo.model_dump(exclude_unset=True) for repo in self.repositories]}
@@ -317,6 +346,8 @@ class Conflict(Exception):
 
 
 class ClaimInput(Payload):
+    task_id: Label | None = None
+    fact: dict[str, Label] | None = None
     rubric: Label
     statement: Annotated[str, Field(min_length=1, max_length=2000)]
     scope: Literal["LOCAL", "CROSS_FILE", "GLOBAL", "NEGATIVE"] = "LOCAL"
@@ -330,6 +361,16 @@ class SkimOutput(Payload):
     hard_constraint_assessment: list[str]
     information_gaps: list[str]
     claims: list[ClaimInput]
+
+    @field_validator("claims", mode="before")
+    @classmethod
+    def discard_unverified_hints(cls, claims):
+        # Skim hints are never proof. A numeric line or list in optional metadata
+        # must not discard unrelated claims. Verification reads the source again.
+        if not isinstance(claims, list):
+            return claims
+        return [{k: v for k, v in c.items() if k != "fact"} if isinstance(c, dict) else c
+                for c in claims]
 
 
 class CheckpointOutput(Payload):

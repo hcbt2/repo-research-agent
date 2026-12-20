@@ -10,7 +10,7 @@ import pytest
 
 from repo_research.cli import main
 from repo_research.meter_proxy import create_meter_app
-from test_app import completed, skim_message
+from test_app import review_response, completed, skim_message
 
 
 REVISION = "a" * 40
@@ -218,6 +218,8 @@ def test_internal_case_routes_real_harness_via_meter_and_scores_byte_evidence(da
         assert request.url.path == "/v1/responses"
         body = json.loads(request.content)
         assert body["model"] == "fixture"
+        if body["text"]["format"]["name"] == "claim_review":
+            return review_response()
         packet = json.loads(body["input"][-1]["content"])
         readme = next(item for item in packet["files"] if item["path"] == "README.md")
         return httpx.Response(200, text=completed([skim_message(readme["evidence_id"])]),
@@ -228,10 +230,10 @@ def test_internal_case_routes_real_harness_via_meter_and_scores_byte_evidence(da
                 remote_source=lambda _: str(bare), model_transport=httpx.MockTransport(upstream),
                 stdout=out, stderr=err) == 0, err.getvalue()
     record = json.loads(out.getvalue())
-    assert record["ledger"]["summary"]["spent_micro"] == 3
+    assert record["ledger"]["summary"]["spent_micro"] == 6
     assert record["artifact"]["attempts"] == [
         {"hit_tokens": 2, "miss_tokens": 8, "output_tokens": 3, "spent_micro": 3, "usage_known": True},
-    ]
+    ] * 2
     assert record["score"]["metrics"]["citation_validity"] == {"passed": 1, "total": 1}
     assert record["protocol_gate"]["checks"]["no_tools"]
     assert not record["protocol_gate"]["passed"]
@@ -254,7 +256,7 @@ def test_internal_case_routes_real_harness_via_meter_and_scores_byte_evidence(da
                 stdout=out, stderr=err) == 0, err.getvalue()
     summary = json.loads(out.getvalue())
     assert {item["variant"] for item in summary["order"]} == {"raw_capped", "offload_only", "offload_reset"}
-    assert [value["total_micro"] for value in summary["report"]["variants"].values()] == [3, 3, 3]
+    assert [value["total_micro"] for value in summary["report"]["variants"].values()] == [6, 6, 6]
     assert (data_dir / "eval-artifacts" / "paired" / "report.json").is_file()
 
 

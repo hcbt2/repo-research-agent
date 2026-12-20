@@ -140,7 +140,11 @@ async def ask_followup(store, snapshots, model, run_id, payload):
     context = store.sealed_context(run_id)
     report = context["report"]
     evidence, claims = context["evidence"], context["claims"]
-    verdicts = {item["verdict_id"]: item for item in report["verdicts"]}
+    claims = {claim["claim_id"]: claim for row in report["matrix"] for cell in row["cells"].values()
+              for claim in cell["claims"] if claim["status"] == "SUPPORTED" and claim.get("verification")}
+    evidence = {k: evidence[k] for claim in claims.values() for k in claim["evidence_ids"] if k in evidence}
+    verdicts = {item["verdict_id"]: item for item in report["verdicts"] if item["status"] == "SUPPORTED"
+                and all(k in claims for side in item["sides"] for k in side["claim_ids"])}
     allowed = {}
     for row in report["matrix"]:
         item = row["snapshot"]
@@ -158,7 +162,7 @@ async def ask_followup(store, snapshots, model, run_id, payload):
         "question": payload.question,
         "repository_data": {
             "snapshots": [item.public() for item in allowed.values()],
-            "evidence": [bounded_evidence(item) for item in list(report["evidence"].values())[:12]],
+            "evidence": [bounded_evidence(item) for item in list(evidence.values())[:12]],
             "claims": [item for item in claims.values() if item["status"] == "SUPPORTED"][:20],
             "verdicts": list(verdicts.values())[:8],
         },

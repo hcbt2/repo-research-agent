@@ -13,6 +13,7 @@ async function approve(page: Page, subject: "ResearchSpec" | "ResearchPlan") {
 }
 
 async function sealSpecified(page: Page) {
+  await expect(page.getByTestId("budget-micro-input")).toHaveCount(0);
   await page.getByTestId("repo-ref-0").fill("v1");
   await page.getByTestId("repo-depth-1").selectOption("SKIM");
   await page.getByTestId("launch-submit-btn").click();
@@ -28,7 +29,7 @@ test("telemetry projects budgets, observed cache, attempts, offloads, resets and
     postData: {
       ...route.request().postDataJSON(),
       soft_token_limit: 2200,
-      hard_token_limit: 4000,
+      hard_token_limit: 4800, // Include the approved objectives in the tool context.
       max_deep_turns: 30,
     },
   }), { times: 1 });
@@ -58,6 +59,12 @@ test("sealed follow-up opens evidence and a new ref goes directly to an incremen
   await page.locator("[data-testid^=followup-evidence-pill-]").first().click();
   await expect(page.getByTestId("evidence-drawer").getByTestId("evidence-blob-oid")).toBeVisible();
   await page.getByTestId("close-evidence-drawer").click();
+  await page.getByTestId("claim-trace").first().click();
+  const trace = page.getByTestId("trace-history");
+  await expect(trace).toContainText("CLAIM_REVIEWED");
+  await trace.getByRole("checkbox").check();
+  await expect(trace.getByRole("checkbox")).toBeChecked();
+  await page.getByTestId("tab-btn-report").click();
   const after = await (await page.request.get(`/runs/${runId}`)).json();
   expect(after.budget).toEqual(before.budget);
   expect(after.report).toEqual(before.report);
@@ -121,4 +128,52 @@ test("the workbench command serves the built workbench and shuts down cleanly", 
     await writeFile(logPath, log);
     await testInfo.attach("workbench-process", { path: logPath, contentType: "text/plain" });
   }
+});
+
+test("global cap applies only to new runs without form overrides", async ({ page }) => {
+  await page.goto("/");
+  const endpoint = "/settings";
+  const previous = await (await page.request.get(endpoint)).json();
+  try {
+    const cap = page.getByLabel("单次调研费用上限（美元）");
+    await page.route("**/settings", async route => {
+      await expect(cap).toBeDisabled();
+      await route.continue();
+    }, {times: 1});
+    await page.getByText("全局设置", {exact: true}).click();
+    await cap.fill("0.03");
+    await page.getByRole("button", {name: "保存", exact: true}).click();
+    await expect(page.getByText("已保存，仅影响后续运行")).toBeVisible();
+    await page.getByText("全局设置", {exact: true}).click();
+    const created = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/runs"));
+    await page.getByTestId("launch-submit-btn").click();
+    const response = await created;
+    expect(response.request().postDataJSON()).not.toHaveProperty("budget_micro");
+    expect(response.request().postDataJSON()).not.toHaveProperty("token_limit");
+    const run = await response.json();
+    expect(run.budget.budget_micro).toBe(30_000);
+    await page.request.put(endpoint, {data: {budget_micro: 0}});
+    expect((await (await page.request.get("/runs/" + run.run_id)).json()).budget.budget_micro).toBe(30_000);
+  } finally {
+    await page.request.put(endpoint, {data: previous});
+  }
+});
+
+
+test("legacy history stays readable after reload and filters blocked tasks", async ({ page }) => {
+  await page.goto("/");
+  await sealSpecified(page);
+  await page.reload();
+  await expect(page.getByTestId("report-seal-badge")).toBeVisible();
+  await page.route("**/events?after=0&limit=250", route => route.fulfill({ json: [
+    { seq: 9001, type: "LEGACY_RECORDED" },
+    { seq: 9002, type: "TASK_BLOCKED", status: "BLOCKED", reason_code: "MISSING_PREREQUISITE" },
+  ] }));
+  await page.getByTestId("tab-btn-telemetry").click();
+  const trace = page.getByTestId("trace-history");
+  await expect(trace).toContainText("历史轨迹不完整");
+  await expect(trace).toContainText("LEGACY_RECORDED");
+  await trace.getByRole("checkbox").check();
+  await expect(trace).not.toContainText("LEGACY_RECORDED");
+  await expect(trace).toContainText("MISSING_PREREQUISITE");
 });

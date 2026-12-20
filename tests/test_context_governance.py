@@ -217,11 +217,14 @@ def test_checkpoint_reset_at_paired_safe_point(data_dir, large_remote, mode):
                         price_book={"version": "fixture", "p_hit": 4_000_000, "p_miss": 5_000_000,
                                     "p_out": 1000})
         events = client.get(f"/runs/{done['run_id']}/events").json()
-    assert done["state"] == "DONE", (done["report"]["matrix"], events)
+    # The 230-line source exceeds the independent review window. Keep the
+    # successful checkpoint, but never publish the unsupported broad claim.
+    assert done["state"] == "PARTIAL", (done["report"]["matrix"], events)
     assert evidence_id in done["report"]["evidence"]
-    deep, = [claim for claim in done["report"]["matrix"][0]["cells"]["architecture"]["claims"]
-             if claim["source"] == "DEEP"]
-    assert deep["claim_id"] == claim_id
+    deep, = [c for c in done["report"]["claim_verification"] if c["claim_id"] == claim_id]
+    assert deep["status"] == "INSUFFICIENT"
+    assert "truncated" in deep["review_notes"]
+    assert claim_id in done["report"]["matrix"][0]["cells"]["architecture"]["unverified_claim_ids"]
     reset_events = [event for event in events if event["type"] == "CONTEXT_RESET"]
     assert len(reset_events) == int(resets)
     if resets:

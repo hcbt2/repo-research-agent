@@ -1,0 +1,41 @@
+{
+  "goal": "Compare how each system dispatches registered behavior and supplies the invocation parameters. Cite narrow production source ranges and avoid inferring behavior from an isolated example.",
+  "repositories": [
+    {
+      "repo_identity": "pallets/click",
+      "ref": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
+      "depth": "DEEP"
+    },
+    {
+      "repo_identity": "pytest-dev/pluggy",
+      "ref": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+      "depth": "DEEP"
+    }
+  ],
+  "rubric": [
+    "command-callback",
+    "hook-dispatch"
+  ],
+  "objectives": [
+    {
+      "task_id": "callback",
+      "repository": "pallets/click",
+      "rubric": "command-callback",
+      "dimension": "dispatch",
+      "objective": "Trace the arguments passed to a command callback.",
+      "completion_criteria": [
+        "Cite the production invocation and the argument source."
+      ]
+    },
+    {
+      "task_id": "hooks",
+      "repository": "pytest-dev/pluggy",
+      "rubric": "hook-dispatch",
+      "dimension": "dispatch",
+      "objective": "Trace hook invocation and parameter forwarding.",
+      "completion_criteria": [
+        "Cite the execution callback and arguments."
+      ]
+    }
+  ]
+}

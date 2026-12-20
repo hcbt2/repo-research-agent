@@ -15,6 +15,7 @@ import uvicorn
 
 from .app import open_harness
 from .contracts import Decision, Label, Payload, RunInput, default_price_book
+from .eval_facts import normalize
 from .eval_protocol import evaluate_gate, fingerprint
 from .evaluation import ABLATIONS, REVIEWS, Conditions, EvaluationArtifact, GoldCase, ScoredClaim, aggregate
 from .evaluation import require_unique, score
@@ -81,16 +82,16 @@ def normalize_report(report, gold):
         return []
     evidence = report["evidence"]
     claims = {}
-    explicit = {item.id: {text.strip().casefold() for text in item.assertions}
+    explicit = {item.id: {normalize(text) for text in item.assertions}
                 for item in gold.checkpoints} if gold else {}
     for row in report["matrix"]:
         for cell in row["cells"].values():
             for claim in cell["claims"]:
                 statement = claim["statement"]
                 assertions = explicit.get(claim["rubric"], set())
-                checkpoint = claim["rubric"] if statement.strip().casefold() in assertions else None
+                checkpoint = claim["rubric"] if normalize(statement) in assertions else None
                 claims[claim["claim_id"]] = {
-                    "id": claim["claim_id"], "checkpoint": checkpoint,
+                    "id": claim["claim_id"], "checkpoint": checkpoint, "rubric": claim["rubric"],
                     "status": claim["status"], "statement": statement,
                     "citations": [source_for_evidence(evidence[key]) for key in claim["evidence_ids"]],
                 }

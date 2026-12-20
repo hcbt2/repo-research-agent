@@ -3,6 +3,7 @@ from collections import Counter
 import json
 from pathlib import Path
 
+from repo_research.eval_facts import evaluate, submissions
 from repo_research.evaluation import aggregate
 
 
@@ -46,9 +47,13 @@ def build(gold_dir, ablation, cross_version, reviewed):
         "variants": {}, "cases": {}, "incremental_to_full_cost_ratio": None,
     }
     report["run_details"] = {}
+    facts = load(gold_dir.parent / "facts-v3/facts.json") if (gold_dir.parent / "facts-v3/facts.json").exists() else []
     for path in paths:
         case_id, variant = path.stem.rsplit("--", 1)
         detail = describe(path, report["cases"][case_id][variant])
+        if facts:
+            detail["facts_v3"] = evaluate([f for f in facts if f["case_id"] == case_id],
+                                          submissions(load(path)))
         report["run_details"].setdefault(case_id, {})[variant] = detail
     if cross_execution is not None:
         report["cross_version_execution"] = {

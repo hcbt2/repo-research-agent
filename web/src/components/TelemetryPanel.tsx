@@ -8,10 +8,15 @@ import {
   RefreshCw,
   RotateCcw,
 } from "lucide-react";
+import { TraceHistory } from "./TraceHistory";
 import { formatMicro, PHASE_LABELS } from "../format";
 import type { BudgetState, PriceBook, RunEvent, RunPhase, TelemetryResponse } from "../types";
 
 interface TelemetryPanelProps {
+  runId: string;
+  focus: string;
+  onEvidence: (id: string) => void;
+  onClear: () => void;
   budget: BudgetState;
   priceBook: PriceBook;
   telemetry: TelemetryResponse | null;
@@ -21,6 +26,7 @@ interface TelemetryPanelProps {
 }
 
 export function TelemetryPanel({
+  runId, focus, onEvidence, onClear,
   budget,
   priceBook,
   telemetry,
@@ -33,9 +39,9 @@ export function TelemetryPanel({
     telemetry?.total_cost_micro ?? telemetry?.spent_micro ?? effectiveBudget.spent_micro;
 
   // Compute or read token cache breakdown: ΣH / Σ(H + M)
-  const fallbackSettled = events.filter(
+  const fallbackSettled = [...new Map(events.filter(
     (e) => e.type === "ATTEMPT_SETTLED" || e.type === "ATTEMPT_USAGE_UNKNOWN",
-  );
+  ).map(e => [e.attempt_id ?? e.seq, e])).values()];
   let hitTokens = telemetry?.tokens?.hit_tokens ?? telemetry?.hit_tokens ?? 0;
   let missTokens = telemetry?.tokens?.miss_tokens ?? telemetry?.miss_tokens ?? 0;
   let outputTokens = telemetry?.tokens?.output_tokens ?? telemetry?.output_tokens ?? 0;
@@ -43,7 +49,7 @@ export function TelemetryPanel({
   if (telemetry == null && fallbackSettled.length > 0) {
     for (const item of fallbackSettled) {
       const usage = item.usage as Record<string, unknown> | undefined;
-      if (usage) {
+      if (usage?.known && item.type === "ATTEMPT_SETTLED") {
         hitTokens += Number(usage.hit_tokens || 0);
         missTokens += Number(usage.miss_tokens || 0);
         outputTokens += Number(usage.output_tokens || 0);
@@ -98,7 +104,7 @@ export function TelemetryPanel({
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-semibold text-stone-900 dark:text-zinc-100">
-            运行遥测与成本可观测面板
+            运行轨迹与费用
           </h2>
           <p className="text-xs text-stone-500 dark:text-zinc-400">
             锁定单价快照 <code className="font-mono">{priceBook.version}</code>（命中{" "}
@@ -118,6 +124,20 @@ export function TelemetryPanel({
         </button>
       </div>
 
+      <TraceHistory key={runId} runId={runId} focus={focus} live={events} onEvidence={onEvidence} onClear={onClear} />
+      {telemetry?.breakdown?.length ? (
+        <div className="overflow-x-auto rounded-xl border border-stone-200 p-3 text-xs dark:border-zinc-800">
+          <table className="w-full text-right">
+            <thead><tr><th className="text-left">阶段 / 快照</th><th>请求</th><th>Token</th>
+              <th>实测</th><th>估算</th><th>在途</th></tr></thead>
+            <tbody>{telemetry.breakdown.map(row => <tr key={row.phase + row.snapshot_id}>
+              <td className="py-1 text-left">{row.phase} · {row.snapshot_id === "shared" ? "共享" : row.snapshot_id.slice(0,8)}</td>
+              <td>{row.requests}</td><td>{row.tokens}</td><td>{formatMicro(row.measured_micro)}</td>
+              <td>{formatMicro(row.estimated_micro)}</td><td>{formatMicro(row.reserved_micro)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      ) : null}
       {/* Unknown Usage Alerts Banner */}
       {unknownAlerts.length > 0 && (
         <div
@@ -188,13 +208,15 @@ export function TelemetryPanel({
             <dd data-testid="telemetry-reserved-micro" className="text-right font-mono">
               {effectiveBudget.reserved_micro.toLocaleString("zh-CN")} 微元
             </dd>
-            <dt>核验/综合保底：</dt>
+            {effectiveBudget.verify_floor_micro + effectiveBudget.synthesize_floor_micro > 0 && <>
+            <dt>旧版核验/综合保底：</dt>
             <dd className="text-right font-mono">
               {(
                 effectiveBudget.verify_floor_micro + effectiveBudget.synthesize_floor_micro
               ).toLocaleString("zh-CN")}{" "}
               微元
             </dd>
+            </>}
             <dt>总预算上限：</dt>
             <dd data-testid="telemetry-limit-micro" className="text-right font-mono font-semibold">
               {effectiveBudget.budget_micro.toLocaleString("zh-CN")} 微元
@@ -436,7 +458,7 @@ export function TelemetryPanel({
                       <td className="py-1.5 pr-3">{o}</td>
                       <td className="py-1.5 pr-3 font-semibold">{cost}</td>
                       <td className="py-1.5">
-                        {known ? (
+                        {att.usage === null ? "在途" : known ? (
                           <span className="text-emerald-700 dark:text-emerald-400">
                             精确结算
                           </span>

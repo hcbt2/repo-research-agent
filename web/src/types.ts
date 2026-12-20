@@ -105,6 +105,7 @@ export interface ClaimRecord {
   constraint_status?: "MET" | "UNMET" | "UNKNOWN";
   repair_count?: number;
   inherited_from_claim_id?: string;
+  verification?: { method: string; version: string };
 }
 
 export interface MatrixCell {
@@ -199,7 +200,24 @@ export interface CoverageEntry {
   reason?: string;
 }
 
+export interface ResearchTask {
+  task_id: string;
+  snapshot_id: string;
+  rubric: string;
+  dimension: string;
+  objective: string;
+  required: boolean;
+  completion_criteria: string[];
+  depends_on: string[];
+  missing_criteria?: string[];
+  blocked_by?: string[];
+  claim_ids?: string[];
+  status?: string;
+}
+
 export interface RunReport {
+  tasks?: ResearchTask[];
+  plan_version?: number;
   run_id: string;
   state: "DONE" | "PARTIAL" | "FAILED";
   matrix: MatrixRow[];
@@ -266,6 +284,8 @@ export interface RunEvent {
 }
 
 export interface TelemetryResponse {
+  breakdown?: Array<{phase: string; snapshot_id: string; requests: number; tokens: number;
+    measured_micro: number; estimated_micro: number; reserved_micro: number}>;
   run_id: string;
   state: RunPhase;
   budget: BudgetState;

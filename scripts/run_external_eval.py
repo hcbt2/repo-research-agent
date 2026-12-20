@@ -19,6 +19,7 @@ import httpx
 import uvicorn
 
 from repo_research.contracts import PriceBook, default_price_book
+from repo_research.eval_facts import normalize
 from repo_research.eval_protocol import evaluate_gate, hashed_id
 from repo_research.eval_run import MeteredCase
 from repo_research.evaluation import EvaluationArtifact, EvaluationAttempt, GoldCase, ScoredClaim, score
@@ -332,7 +333,9 @@ def benchmark_prompt(case, snapshots):
     observed = {(row["repo_identity"], row["commit_sha"]) for row in snapshots}
     if len(snapshots) != 17 or expected != observed:
         raise ValueError("benchmark workspace does not match the frozen repository commits")
-    claims_schema = json.dumps(ScoredClaim.model_json_schema(), ensure_ascii=True)
+    schema = ScoredClaim.model_json_schema()
+    schema["properties"].pop("rubric", None)  # Internal adapter metadata stays off the wire.
+    claims_schema = json.dumps(schema, ensure_ascii=True)
     return (
         f"{case.research.goal}\n"
         "Use only the staged snapshots below. Directory names are relative to the current directory. "
@@ -364,7 +367,7 @@ def score_dsh_submission(text, gold, ledger, duration_ms):
     document = extract_dsh_json(text)
     if not isinstance(document, dict) or "claims" not in document:
         raise ValueError("dsh submission must contain the claims array")
-    assertions = {item.id: {value.strip().casefold() for value in item.assertions}
+    assertions = {item.id: {normalize(value) for value in item.assertions}
                   for item in gold.checkpoints}
     artifact = EvaluationArtifact(
         case_id=gold.case_id, claims=document["claims"], duration_ms=duration_ms,
@@ -374,8 +377,8 @@ def score_dsh_submission(text, gold, ledger, duration_ms):
     )
     # Apply the same statement-to-checkpoint rule as eval_run.normalize_report.
     artifact.claims = [
-        claim if claim.statement.strip().casefold() in assertions.get(claim.checkpoint, ())
-        else claim.model_copy(update={"checkpoint": None})
+        claim if normalize(claim.statement) in assertions.get(claim.checkpoint, ())
+        else claim.model_copy(update={"checkpoint": None, "rubric": claim.checkpoint})
         for claim in artifact.claims
     ]
     return {"artifact": artifact.model_dump(mode="json"), "score": score(gold, artifact)}

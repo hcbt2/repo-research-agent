@@ -155,7 +155,7 @@ def test_discovery_filters_then_deduplicates_and_keeps_similar_repositories(data
         assert [item["commit_sha"] for item in plan["snapshots"]] == [commit, commit]
         assert plan["similarity_groups"][0]["repositories"] == resolved
         assert decide(client, waiting, "plan").status_code == 200
-        assert client.get(f"/runs/{run['run_id']}").json()["state"] == "DONE"
+        assert client.get(f"/runs/{run['run_id']}").json()["state"] == "PARTIAL"
 
 
 
@@ -227,8 +227,10 @@ def test_benchmark_profiles_anchor_before_search_and_compares_against_it(data_di
         assert body["tool_choice"] == "none"
         packet = json.loads(body["input"][-1]["content"])
         if stage == "claim_review":
-            assert packet["hard_constraint"] == "Uses a supported runtime"
-            assert packet["repository_data"]["claim"]["rubric"] == "runtime"
+            if packet["repository_data"]["claim"]["rubric"] == "runtime":
+                assert packet["hard_constraint"] == "Uses a supported runtime"
+            else:
+                assert packet["hard_constraint"] is None
             return httpx.Response(200, text=completed([message_output({
                 "status": "SUPPORTED", "review_notes": "Confirmed runtime", "constraint_status": "MET",
             })]))
@@ -305,7 +307,7 @@ def test_benchmark_profiles_anchor_before_search_and_compares_against_it(data_di
         assert decide(client, waiting, "plan").status_code == 200
         done = client.get(path).json()
         report = done["report"]
-        assert done["budget"]["spent_micro"] == 15
+        assert done["budget"]["spent_micro"] == 21
         assert report["state"] == "DONE"
         assert report["matrix"][0]["snapshot"]["snapshot_id"] == baseline["snapshot_id"]
         assert report["matrix"][0]["snapshot"]["is_anchor"] is True
@@ -356,9 +358,9 @@ def test_headless_discovery_modes_approve_both_subjects(data_dir, remote, mode):
     code = main(["run", "-"], data_dir=data_dir, remote_source=lambda _: str(bare),
                 model_transport=httpx.MockTransport(model), github_transport=httpx.MockTransport(github),
                 stdin=io.StringIO(json.dumps(payload)), stdout=stdout)
-    assert code == 0
+    assert code == 3
     result = json.loads(stdout.getvalue())
-    assert result["state"] == "DONE"
+    assert result["state"] == "PARTIAL"
     assert result["matrix"][0]["snapshot"]["is_anchor"] is (mode == "anchor")
     assert result["budget"]["spent_micro"] == (6 if mode == "anchor" else 3)
     if mode == "anchor":

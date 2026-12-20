@@ -487,8 +487,33 @@ class SnapshotStore:
         reason = self._blob_reason(data)
         if reason:
             raise SnapshotError(reason)
+        return self._split_lines(data)
+
+    @staticmethod
+    def _split_lines(data):
         parts = data.split(b"\n")
         return [line + b"\n" for line in parts[:-1]] + ([parts[-1]] if parts[-1] else [])
+
+    def read_batch(self, snapshot, entries, reserve_bytes):
+        """Read unique blobs once, before minting evidence in caller order."""
+        directory = self._ready_path(snapshot)
+        tree, _ = self._tree(directory, snapshot)
+        for entry in entries:
+            actual = tree.get(entry.path)
+            if not actual or actual.oid != entry.oid or actual.skipped_reason:
+                raise SnapshotError("path or blob is unavailable")
+        sizes = self._blob_sizes(directory, dict.fromkeys(e.oid for e in entries))
+        if any(size > self.limits.max_blob_bytes for size in sizes.values()):
+            raise SnapshotError("oversized_blob")
+        reserve_bytes(sum(sizes.values()))
+
+        def decode(data):
+            reason = self._blob_reason(data)
+            if reason:
+                return SnapshotError(reason)
+            return self._split_lines(data)
+
+        return self._blobs(directory, sizes, decode)
 
     def lines(self, snapshot, entry, *, reserve_bytes=None):
         directory = self._ready_path(snapshot)

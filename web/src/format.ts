@@ -47,6 +47,7 @@ export function makeDecisionId(approvalId: string, version: number, hash: string
 }
 
 export type CoverageBadgeKind =
+  | "UNRESOLVED"
   | "EVIDENCED"
   | "SKIM_ONLY"
   | "BUDGET_EXHAUSTED"
@@ -77,6 +78,9 @@ export function resolveCoverageBadge(
       className:
         "bg-amber-100 text-amber-900 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70",
     };
+  }
+  if (raw === "UNRESOLVED") {
+    return {kind: "UNRESOLVED", label: "待补证", className: "bg-amber-50 text-amber-800"};
   }
   if (raw === "DEEP_COMPLETE" || raw === "EVIDENCED") {
     return {

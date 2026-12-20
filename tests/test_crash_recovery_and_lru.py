@@ -15,14 +15,14 @@ from repo_research.contracts import Decision, RunInput
 from repo_research.model_client import ModelClient
 from repo_research.run_store import RunStore, StaleGeneration, encode
 from repo_research.snapshot_store import SnapshotStore
-from test_app import completed, create_run, decide, skim_message, structured_message
+from test_app import review_response, completed, create_run, decide, skim_message, structured_message
 from test_search_proof import call, finish, tool_results
 
 
 def store_run(store, mode="SPECIFIED"):
     session = store.create_session(mode)
     inputs = {
-        "budget_micro": 1000, "token_limit": 10_000,
+        "budget_micro": 1000, "token_limit": 10_000, "verify_floor_micro": 0, "synthesize_floor_micro": 0,
         "price_book": {"version": "test", "p_hit": 100_000, "p_miss": 200_000, "p_out": 300_000},
     }
     if mode == "SPECIFIED":
@@ -136,7 +136,7 @@ def test_discovery_recovery_preserves_finished_anchor_without_github_metadata(da
         "goal": "Compare queues", "queries": ["queue"],
         "rubric": [{"id": "architecture", "kind": "COMPARISON"}],
         "anchor": {"source_kind": "GITHUB", "repo_identity": "example/anchor"},
-        "budget_micro": 1000, "token_limit": 10_000,
+        "budget_micro": 1000, "token_limit": 10_000, "verify_floor_micro": 0, "synthesize_floor_micro": 0,
     }))
     accept(store, run)
     run_id = run["run_id"]
@@ -232,6 +232,10 @@ def crash_service(data, bare, commit, phase):
             assert decide(client, run, "spec").status_code == 200
             run_id = run["run_id"]
             (data / "run-id").write_text(run_id, encoding="utf-8")
+            store = client.app.state.harness.store
+            with store.transaction() as db:
+                for _ in range(305):
+                    store._event(db, run_id, "TASK_READY", phase="SKIM", arguments="private-fixture-marker")
             decide(client, client.get(f"/runs/{run_id}").json(), "plan")
             raise AssertionError("interrupted stream returned")
         run_id = (data / "run-id").read_text("utf-8")
@@ -242,6 +246,14 @@ def crash_service(data, bare, commit, phase):
                 break
             sleep(0.02)
         events = client.get(f"/runs/{run_id}/events").json()
+        first = client.get(f"/runs/{run_id}/events?limit=300").json()
+        stream = client.get(f"/runs/{run_id}/events/stream", headers={"Last-Event-ID": str(first[-1]["seq"])})
+        tail = [json.loads(line[6:]) for line in stream.text.splitlines() if line.startswith("data: ")]
+        assert len(first) == 300 and first + tail == events
+        telemetry = client.get(f"/runs/{run_id}/telemetry").json()
+        assert "private-fixture-marker" not in json.dumps([events, telemetry])
+        assert len({a["attempt_id"] for a in telemetry["attempts"]}) == len(telemetry["attempts"])
+        assert sum(a["spent_micro"] for a in telemetry["attempts"]) == run["budget"]["spent_micro"]
         print(json.dumps({"run": run, "events": events, "requests": requests}))
 
 
@@ -277,8 +289,8 @@ def test_killed_service_resumes_checkpoint_and_settles_only_once(data_dir, remot
     run, events = resumed["run"], resumed["events"]
     assert run["state"] == "DONE"
     assert resumed["requests"] == ["example/second"]
-    # Ten completed calls cost 9 each (including synthesis + verdict review), plus 1 for the interrupted stream.
-    assert run["budget"]["spent_micro"] == 91
+    # Twelve completed calls cost 9 each (including synthesis + verdict review), plus 1 for the interrupted stream.
+    assert run["budget"]["spent_micro"] == 109
     assert run["budget"]["reserved_micro"] == run["budget"]["reserved_tokens"] == 0
     first, second = [row["snapshot"]["snapshot_id"] for row in run["report"]["matrix"]]
     first_claim, = run["report"]["matrix"][0]["cells"]["architecture"]["claims"]
@@ -292,6 +304,14 @@ def test_killed_service_resumes_checkpoint_and_settles_only_once(data_dir, remot
     assert unknown["usage"]["known"] is False and unknown["usage"]["output_tokens"] == 700
     resumed_event, = [event for event in events if event["type"] == "RUN_RESUMED"]
     assert resumed_event["run_id"] == run["run_id"]
+    assert any(e["type"] == "CONTEXT_RESET" and e["worker_id"] == second for e in events)
+    assert any(e["type"] == "TASK_FINISHED" and e["status"] == "INTERRUPTED"
+               and e["snapshot_id"] == second and e["span_id"] in resumed_event["links"] for e in events)
+    source = next(e for e in events if e.get("evidence_id") == first_evidence and e["type"] == "EVIDENCE_RECORDED")
+    review = next(e for e in events if e.get("claim_id") == first_claim["claim_id"] and e["type"] == "CLAIM_REVIEWED")
+    assert source["snapshot_id"] == review["snapshot_id"] == first
+    assert first_evidence in review["evidence_ids"]
+    assert any(e["type"] == "ATTEMPT_SETTLED" and e["attempt_id"] == review["attempt_id"] for e in events)
     assert resumed_event["worker_ids"] == [second] and resumed_event["settled_attempts"] == 1
     assert restart("done") == {**resumed, "requests": []}
 
@@ -305,6 +325,8 @@ def test_storage_quota_evicts_idle_lru_and_keeps_evidence(data_dir, remote):
         if body.get("tools"):
             output = finish()
         else:
+            if body["text"]["format"]["name"] == "claim_review":
+                return review_response()
             packet = json.loads(body["input"][-1]["content"])
             output = [skim_message(packet["files"][0]["evidence_id"])]
         return httpx.Response(200, text=completed(output))

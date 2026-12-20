@@ -7,6 +7,7 @@ import sqlite3
 import time
 from uuid import uuid4
 
+from . import tracing, planning
 from .contracts import Conflict, ContextOptions, PlanDraft, ResearchDraft, RunInput, SchedulingOptions, SpecifiedDraft
 from .snapshot_store import EXCLUDED_REASONS, Snapshot, SnapshotError, is_authoritative_path
 
@@ -48,6 +49,10 @@ class StaleGeneration(Conflict):
     pass
 
 
+class ReservationBusy(Exception):
+    pass
+
+
 class RunStore:
     def __init__(self, directory: Path):
         directory.mkdir(parents=True, exist_ok=True)
@@ -55,6 +60,7 @@ class RunStore:
         with self.transaction() as db:
             db.executescript("""
                 PRAGMA journal_mode = WAL;
+                CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, budget_micro INTEGER);
                 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY);
                 CREATE TABLE IF NOT EXISTS runs (
                     id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id),
@@ -196,6 +202,13 @@ class RunStore:
         finally:
             db.close()
 
+    def settings(self, update=None):
+        with self.transaction(write=update is not None) as db:
+            if update is not None:
+                db.execute("INSERT OR REPLACE INTO settings VALUES (1, ?)", (update.budget_micro,))
+            row = db.execute("SELECT budget_micro FROM settings WHERE id=1").fetchone()
+            return {"budget_micro": row[0] if row else None}
+
     def create_session(self, mode="SPECIFIED"):
         session_id = new_id()
         with self.transaction() as db:
@@ -208,11 +221,25 @@ class RunStore:
             session = db.execute("SELECT mode FROM sessions WHERE id = ?", (session_id,)).fetchone()
             if session is None:
                 raise KeyError(session_id)
+            configured = db.execute("SELECT budget_micro FROM settings WHERE id=1").fetchone()
+            cap = configured[0] if configured else None
+            limits = {}
+            if cap is not None:
+                limits["budget_micro"] = min(payload.budget_micro, cap) if "budget_micro" in payload.model_fields_set else cap
+            if payload.baseline_run_id:
+                parent = self._run(db, payload.baseline_run_id)
+                for key in ("budget_micro", "token_limit"):
+                    if key not in payload.model_fields_set:
+                        limits[key] = min(parent[key], limits.get(key, getattr(payload, key)))
+            automatic = not {"verify_floor_micro", "synthesize_floor_micro"} & payload.model_fields_set
+            payload = payload.model_copy(update=limits)
+            payload.validate_limits()
             inputs = None
             if payload.baseline_run_id is None:
                 spec = payload.spec(session["mode"])
             else:
                 spec, inputs = self._derived_inputs(db, session_id, payload)
+            spec["automatic_reserve"] = automatic
             state = "SKIM" if inputs is not None else "WAIT_SPEC"
             db.execute("""
                 INSERT INTO runs(id, session_id, state, spec, price_book, budget_micro,
@@ -302,10 +329,16 @@ class RunStore:
 
     @staticmethod
     def _event(db, event_run_id, kind, **body):
+        body.setdefault("trace_id", event_run_id)
+        body.setdefault("span_id", body.get("attempt_id") if kind.startswith("ATTEMPT_") else new_id())
+        body.setdefault("parent_span_id", body.get("attempt_id") if not kind.startswith("ATTEMPT_") and
+                        body.get("attempt_id") else tracing.parent.get() or event_run_id)
+        if tracing.tasks.get():
+            body.setdefault("task_ids", list(tracing.tasks.get()))
         db.execute("""
             INSERT INTO events(run_id, seq, type, body, created_ms)
             SELECT ?, COALESCE(MAX(seq), 0) + 1, ?, ?, ? FROM events WHERE run_id = ?
-        """, (event_run_id, kind, encode(body), time.time_ns() // 1_000_000, event_run_id))
+        """, (event_run_id, kind, encode(tracing.project(kind, body)), time.time_ns() // 1_000_000, event_run_id))
 
     @staticmethod
     def _run(db, run_id):
@@ -407,6 +440,10 @@ class RunStore:
                     "evidence_ids": [mapped_sources[old] for old in claim["evidence_ids"]],
                     "search_ids": [mapped_searches[old] for old in claim.get("search_ids", [])],
                 }
+                for field in ("review_trace", "task_id", "dimension", "initial_review", "repair_count"):
+                    body.pop(field, None)
+                self._event(db, run_id, "CLAIM_RECORDED", snapshot_id=snapshot.snapshot_id, claim_id=key,
+                            evidence_ids=body["evidence_ids"], source_run_id=baseline_id, links=[claim["claim_id"]])
                 db.execute("INSERT INTO claims VALUES (?, ?, ?, ?)", (run_id, snapshot.snapshot_id, key, encode(body)))
             self._event(db, run_id, "SNAPSHOT_REVIEW_PLANNED", snapshot_id=snapshot.snapshot_id,
                         reuse_mode=result["reuse_mode"], inherited_claims=len(claims),
@@ -460,6 +497,11 @@ class RunStore:
                 self._transition(db, run_id, run["state"], "FAILED")
             return self._view(db, run_id)
 
+    def trace(self, run_id, kind, **details):
+        with self.transaction() as db:
+            if self._run(db, run_id)["state"] not in TERMINAL_RUNS:
+                self._event(db, run_id, kind, **details)
+
     def events(self, run_id, after=0):
         return self.event_batch(run_id, after)[0]
 
@@ -467,9 +509,9 @@ class RunStore:
         with self.transaction(write=False) as db:
             state = self._run(db, run_id)["state"]
             events = [
-                {"seq": row["seq"], "type": row["type"], **json.loads(row["body"])}
+                {"seq": row["seq"], "created_ms": row["created_ms"], "type": row["type"], **tracing.project(row["type"], json.loads(row["body"]))}
                 for row in db.execute("""
-                    SELECT seq, type, body FROM events WHERE run_id = ? AND seq > ? ORDER BY seq LIMIT ?
+                    SELECT seq, type, body, created_ms FROM events WHERE run_id = ? AND seq > ? ORDER BY seq LIMIT ?
                 """, (run_id, after, limit))
             ]
             return events, state in TERMINAL_RUNS
@@ -478,8 +520,9 @@ class RunStore:
         with self.transaction(write=False) as db:
             view = self._view(db, run_id)
             rows = db.execute("SELECT * FROM events WHERE run_id = ? ORDER BY seq", (run_id,)).fetchall()
+            ledger = db.execute("SELECT * FROM attempts WHERE run_id = ? ORDER BY rowid", (run_id,)).fetchall()
         timeline = [{"seq": row["seq"], "type": row["type"], "created_ms": row["created_ms"],
-                     **json.loads(row["body"])} for row in rows]
+                     **tracing.project(row["type"], json.loads(row["body"]))} for row in rows]
         attempts = {}
         offloads, resets, alerts = [], [], []
         durations = {}
@@ -495,9 +538,11 @@ class RunStore:
             elif kind == "ATTEMPT_RESERVED":
                 attempts[event["attempt_id"]] = {**event, "phase": phase, "usage": None}
             elif kind in {"ATTEMPT_SETTLED", "ATTEMPT_USAGE_UNKNOWN"}:
-                attempt = attempts[event["attempt_id"]]
+                attempt = attempts.get(event["attempt_id"])
+                if not attempt or attempt["usage"] is not None:
+                    continue
                 attempt.update(usage=event["usage"], spent_micro=event["spent_micro"],
-                               settled_ms=timestamp)
+                               settled_ms=timestamp, duration_ms=max(0, timestamp - attempt["created_ms"]))
                 if event["usage"]["known"]:
                     for key in tokens:
                         tokens[key] += event["usage"][key]
@@ -509,10 +554,25 @@ class RunStore:
                 resets.append(event)
         if started is not None and phase not in TERMINAL_RUNS:
             durations[phase] = max(0, time.time_ns() // 1_000_000 - started)
+        groups = {}
+        for row in ledger:
+            event = attempts.get(row["id"], {})
+            identity = event.get("snapshot_id") or "shared"
+            key = (row["phase"], identity)
+            group = groups.setdefault(key, dict(phase=row["phase"], snapshot_id=identity,
+                                                measured_micro=0, estimated_micro=0, reserved_micro=0,
+                                                tokens=0, requests=0))
+            group["requests"] += 1
+            if row["usage"] is None:
+                group["reserved_micro"] += row["reserved_micro"]
+                continue
+            usage = json.loads(row["usage"])
+            group["measured_micro" if usage["known"] else "estimated_micro"] += row["spent_micro"]
+            group["tokens"] += sum(usage[k] for k in tokens)
         inputs = tokens["hit_tokens"] + tokens["miss_tokens"]
         return {
             **{key: view[key] for key in ("run_id", "state", "budget", "price_book")},
-            "total_cost_micro": view["budget"]["spent_micro"],
+            "total_cost_micro": view["budget"]["spent_micro"], "breakdown": list(groups.values()),
             "cache_hit_rate": tokens["hit_tokens"] / inputs if inputs else None,
             "tokens": {**tokens, "total_input_tokens": inputs}, "phase_durations_ms": durations,
             "attempts": list(attempts.values()), "offloads": offloads, "resets": resets,
@@ -570,7 +630,7 @@ class RunStore:
                 draft = {key: body[key] for key in schema.model_fields}
                 message_field = "spec_messages"
             else:
-                draft = body
+                draft = {k: v for k, v in body.items() if k != "budget"}
                 message_field = "plan_messages"
             messages = [*json.loads(self._run(db, run_id)[message_field]), message][-12:]
             packet = {"draft": draft, "messages": messages}
@@ -592,7 +652,7 @@ class RunStore:
                        (run_id, worker))
             if reason is not None:
                 kind = "SPEC_CLARIFICATION_FAILED" if subject == "ResearchSpec" else "PLAN_CLARIFICATION_FAILED"
-                self._event(db, run_id, kind, reason=reason)
+                self._event(db, run_id, kind, reason_code="CLARIFICATION_FAILED")
 
     @staticmethod
     def _plan_budget(run, limits):
@@ -637,6 +697,8 @@ class RunStore:
                     selections = [{key: item[key] for key in ("snapshot_id", "depth") if key in item}
                                   if isinstance(item, dict) else item for item in selections]
                 revision = PlanDraft.model_validate({"goal": body["goal"], **draft, "snapshots": selections})
+                if any(getattr(revision, key) is not None for key in PLAN_LIMITS):
+                    raise ValueError("resource limits are locked at creation")
                 ids = [entry.snapshot_id for entry in revision.snapshots]
                 if len(set(ids)) != len(ids) or set(ids) - candidates.keys():
                     raise ValueError("plan must select distinct Snapshots from the candidate pool")
@@ -656,8 +718,6 @@ class RunStore:
                                if getattr(revision, key) is not None})
                 run = self._run(db, run_id)
                 budget, available = self._plan_budget(run, limits)
-                prices = json.loads(run["price_book"])
-                estimate = charge(8192 * max(prices["p_hit"], prices["p_miss"]) + 1024 * prices["p_out"])
                 snapshots = []
                 for selection in revision.snapshots:
                     item = {**candidates[selection.snapshot_id], "depth": selection.depth}
@@ -665,20 +725,12 @@ class RunStore:
                     if item["skim"] is not None:
                         item["status"] = "SKIMMED"
                     item.pop("estimated_next_attempt_micro", None)
-                    if selection.depth == "DEEP":
-                        item["estimated_next_attempt_micro"] = estimate
                     snapshots.append(item)
-                estimated = sum(item.get("estimated_next_attempt_micro", 0) for item in snapshots)
                 body.update(goal=revision.goal, snapshots=snapshots, rubric=new_rubric, budget=budget,
                             information_gaps=list(dict.fromkeys(
                                 gap for item in snapshots
                                 for gap in (item["skim"] or {}).get("information_gaps", [])
-                            )), budget_estimate={
-                                "estimated_deep_micro": estimated,
-                                "remaining_exploration_micro": max(0, available - estimated),
-                                "verify_floor_micro": budget["verify_floor_micro"],
-                                "synthesize_floor_micro": budget["synthesize_floor_micro"],
-                            })
+                            )))
                 if "structured_rubric" in body:
                     dimensions = {item["id"]: item for item in body["structured_rubric"]}
                     body["structured_rubric"] = [
@@ -687,6 +739,8 @@ class RunStore:
                     ]
                 if messages is not None:
                     db.execute("UPDATE runs SET plan_messages = ? WHERE id = ?", (encode(messages), run_id))
+                if "tasks" in body:
+                    body.update(planning.compile_plan(body, version + 1))
                 updated = "PLAN_DRAFT_UPDATED"
             db.execute("UPDATE approvals SET superseded = 1 WHERE id = ?", (approval["id"],))
             self._event(db, run_id, "APPROVAL_SUPERSEDED", approval_id=approval["id"],
@@ -747,6 +801,8 @@ class RunStore:
     def set_plan(self, run_id, plan):
         with self.transaction() as db:
             self._transition(db, run_id, "SKIM", "WAIT_PLAN")
+            if {"snapshots", "rubric", "hard_constraints"} <= plan.keys():
+                plan.update(planning.compile_plan(plan))
             self._approval(db, run_id, "ResearchPlan", plan)
 
     def begin_skim(self, run_id, spec, discovery, anchor, *, expected):
@@ -765,6 +821,20 @@ class RunStore:
                               TERMINAL_RUNS).fetchall()
             for run in runs:
                 run_id, phase = run["id"], run["state"]
+                interrupted = []
+                for row in db.execute("""
+                    SELECT body, created_ms FROM events
+                    WHERE run_id=? AND type='TASK_STARTED' AND json_extract(body, '$.span_id') NOT IN (
+                        SELECT json_extract(body, '$.span_id') FROM events
+                        WHERE run_id=? AND type='TASK_FINISHED' AND json_extract(body, '$.span_id') IS NOT NULL
+                    )
+                """, (run_id, run_id)).fetchall():
+                    start = json.loads(row["body"])
+                    interrupted.append(start["span_id"])
+                    self._event(db, run_id, "TASK_FINISHED", status="INTERRUPTED",
+                                duration_ms=max(0, tracing.now() - row["created_ms"]),
+                                **{k: start[k] for k in ("span_id", "snapshot_id", "phase", "task_ids",
+                                                         "plan_version") if k in start})
                 settled = self._settle_pending(db, run)
                 generations = {
                     row["id"]: row["generation"] for row in db.execute("""
@@ -779,7 +849,7 @@ class RunStore:
                 waiting = phase in {"WAIT_SPEC", "WAIT_PLAN"}
                 if settled or generations or not waiting:
                     self._event(db, run_id, "RUN_RESUMED", run_id=run_id,
-                                settled_attempts=settled, worker_ids=sorted(generations))
+                                settled_attempts=settled, worker_ids=sorted(generations), links=interrupted)
                 if not waiting:
                     job = {"run_id": run_id, "phase": phase, "generations": generations}
                     if phase in {"DISCOVER", "SKIM"}:
@@ -875,6 +945,9 @@ class RunStore:
             returned = [item["call_id"] for item in tool_outputs if item.get("type") == "function_call_output"]
             if calls != returned or len(returned) != len(tool_outputs) or len(set(calls)) != len(calls):
                 raise ValueError("Responses tool protocol items must be committed in pairs")
+            for metadata in tracing.tools(output, tool_outputs):
+                self._event(db, run_id, "TOOL_FINISHED", worker_id=worker_id, generation=generation,
+                            phase=phase, **metadata, **tracing.correlation(run_id, worker_id))
             column = "research_history" if phase == "RESEARCH" else "history"
             row = db.execute(f"SELECT {column} FROM workers WHERE run_id = ? AND id = ?",
                              (run_id, worker_id)).fetchone()
@@ -915,6 +988,9 @@ class RunStore:
                         return existing
             db.execute("INSERT INTO evidence VALUES (?, ?, ?, ?)",
                        (run_id, worker_id, evidence_id, encode(evidence)))
+            self._event(db, run_id, "EVIDENCE_RECORDED", worker_id=actor_id or worker_id,
+                        snapshot_id=worker_id, generation=generation, phase=phase, evidence_id=evidence_id,
+                        **tracing.correlation(run_id, actor_id or worker_id))
         return evidence
 
     def search(self, run_id, worker_id, args, scan_snapshot, *, generation, phase="RESEARCH", actor_id=None):
@@ -968,6 +1044,9 @@ class RunStore:
                 "total_hits": len(body["hits"]), "complete": complete,
                 "next_cursor": None if complete else f"{scan['id']}:{end}",
             }
+            if not db.execute("SELECT 1 FROM search_results WHERE scan_id=?", (scan["id"],)).fetchone():
+                self._event(db, run_id, "SEARCH_RECORDED", search_id=search_id, snapshot_id=worker_id,
+                            generation=generation, phase=phase, **tracing.correlation(run_id, fence_id))
             db.execute("INSERT INTO search_results VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                        (run_id, worker_id, search_id, *page_key, None if complete else end, encode(result)))
             return result
@@ -1008,6 +1087,37 @@ class RunStore:
                 {item["id"] if isinstance(item, dict) else item for item in json.loads(locked["body"])["rubric"]}
                 if locked is not None else set()
             )
+            # A skim response may include a guessed task ID before the plan exists.
+            # Bind only after plan approval, by the actual snapshot and rubric.
+            if subject == "ResearchSpec":
+                claim = {k: v for k, v in claim.items() if k != "task_id"}
+            bound = {**claim, "snapshot_id": worker_id}
+            if locked and not planning.bind(json.loads(locked["body"]), bound):
+                raise ValueError("rubric is not part of the approved plan")
+            if bound.get("task_id") and locked is not None:
+                claim = bound
+                plan = json.loads(locked["body"])
+                if not plan.get("tasks"):
+                    raise ValueError("task is not part of the approved plan")
+                task = next(t for t in plan["tasks"] if t["task_id"] == claim["task_id"])
+                if task["depends_on"] and phase == "RESEARCH":
+                    candidates = [json.loads(r[0]) for r in db.execute(
+                        "SELECT body FROM claims WHERE run_id=?", (run_id,))]
+                    by_task = {}
+                    for candidate in candidates:
+                        if planning.bind(plan, candidate):
+                            by_task.setdefault(candidate["task_id"], []).extend(candidate["evidence_ids"])
+                    if any(not by_task.get(dep) for dep in task["depends_on"]):
+                        raise ValueError("record prerequisite evidence first")
+                    claim["prerequisite_evidence_ids"] = list(dict.fromkeys(
+                        key for dep in task["depends_on"] for key in by_task[dep]))
+                if phase == "RESEARCH":
+                    supplement = db.execute("""
+                        SELECT seq FROM events, json_each(events.body, '$.task_ids') AS t
+                        WHERE events.run_id=? AND events.type='SUPPLEMENT_STARTED' AND t.value=?
+                    """, (run_id, claim["task_id"])).fetchone()
+                    if supplement:
+                        claim["supplemented"] = True
             if claim["rubric"] not in allowed_rubrics:
                 raise ValueError("rubric is not part of the approved plan")
             evidence = []
@@ -1019,6 +1129,23 @@ class RunStore:
                     raise ValueError("evidence must belong to this Run and Snapshot")
                 evidence.append(json.loads(row["body"]))
             searches = self._claim_searches(db, run_id, worker_id, claim.get("search_ids", []))
+
+            if claim.get("supplemented"):
+                earlier = {r[0] for r in db.execute("""
+                    SELECT json_extract(body, '$.evidence_id') FROM events
+                    WHERE run_id=? AND seq<? AND type='EVIDENCE_RECORDED'
+                """, (run_id, supplement["seq"]))}
+                def location(item):
+                    return (item["path"], item["start_line"], item["end_line"])
+                previous = {location(json.loads(row["body"])) for row in db.execute(
+                    "SELECT id, body FROM evidence WHERE run_id=? AND worker_id=?", (run_id, worker_id))
+                    if row["id"] in earlier}
+                fresh_search = any(r[0] in claim.get("search_ids", []) for r in db.execute("""
+                    SELECT json_extract(body, '$.search_id') FROM events
+                    WHERE run_id=? AND seq>? AND type='SEARCH_RECORDED'
+                """, (run_id, supplement["seq"])))
+                if not fresh_search and all(location(item) in previous for item in evidence):
+                    raise ValueError("supplement requires a new source or search scope")
 
         if claim["scope"] == "NEGATIVE":
             if not any(is_complete_zero_hit(result) for result in searches):
@@ -1052,6 +1179,9 @@ class RunStore:
                     "source": "DEEP" if phase == "RESEARCH" else "SKIM",
                 }),
             ))
+            self._event(db, run_id, "CLAIM_RECORDED", claim_id=claim_id, revision=1, snapshot_id=worker_id,
+                        evidence_ids=claim["evidence_ids"], generation=generation, phase=phase,
+                        **tracing.correlation(run_id, fence_id))
             return claim_id
 
     @staticmethod
@@ -1076,8 +1206,12 @@ class RunStore:
         if not new_source and not set(claim["search_ids"]) - set(original.get("search_ids", [])):
             raise ValueError("repair requires new source evidence or search coverage")
         revised = {**original, **claim, "source": "DEEP", "repair_count": 1, "status": "INSUFFICIENT"}
+        for field in ("verification", "review_trace", "constraint_status", "review_notes"):
+            revised.pop(field, None)
         db.execute("UPDATE claims SET body = ? WHERE run_id = ? AND worker_id = ? AND id = ?",
                    (encode(revised), *key))
+        RunStore._event(db, run_id, "REPAIR_FINISHED", claim_id=claim_id, revision=2, snapshot_id=worker_id,
+                        evidence_ids=claim["evidence_ids"], **tracing.correlation(run_id, "repair:" + claim_id))
         return claim_id
 
     def reserve(self, run_id, worker_id, input_estimate, max_output, *, generation):
@@ -1093,10 +1227,24 @@ class RunStore:
             cost = charge(input_estimate * input_price + max_output * prices["p_out"])
             tokens = input_estimate + max_output
             available = run["budget_micro"] - run["spent_micro"] - run["reserved_micro"]
-            if run["state"] != "SYNTHESIZE":
-                available -= run["synthesize_floor_micro"]
-            if run["state"] not in {"VERIFY", "SYNTHESIZE"}:
-                available -= run["verify_floor_micro"]
+            remaining = run["token_limit"] - run["spent_tokens"] - run["reserved_tokens"]
+            spec = json.loads(run["spec"])
+            if db.execute("SELECT 1 FROM events WHERE run_id=? AND type='ATTEMPT_EXCEEDED_RESERVATION'",
+                          (run_id,)).fetchone():
+                self._event(db, run_id, "BUDGET_DENIED", worker_id=worker_id, reason_code="OVERRUN")
+                return None
+            if spec.get("automatic_reserve"):
+                # One compact review and, for comparisons, one compact synthesis.
+                short = charge(2048 * input_price + 1024 * prices["p_out"])
+                count = int(run["state"] not in {"VERIFY", "SYNTHESIZE"})
+                count += int(run["state"] != "SYNTHESIZE" and len(spec.get("repositories", [])) != 1)
+                available -= count * short
+                remaining -= count * 3072
+            else:
+                if run["state"] != "SYNTHESIZE":
+                    available -= run["synthesize_floor_micro"]
+                if run["state"] not in {"VERIFY", "SYNTHESIZE"}:
+                    available -= run["verify_floor_micro"]
             if run["state"] == "RESEARCH":
                 options = json.loads(run["spec"])
                 spent = db.execute("""
@@ -1106,9 +1254,18 @@ class RunStore:
                 if (run["control"] == "stop"
                         or spent[0] >= options.get("max_repo_turns", 32)
                         or cost > options.get("max_repo_micro", 2**63 - 1) - spent[1]):
+                    reason = "STOP" if run["control"] == "stop" else (
+                        "TURNS" if spent[0] >= options.get("max_repo_turns", 32) else "REPO_COST")
+                    self._event(db, run_id, "BUDGET_DENIED", worker_id=worker_id, reason_code=reason)
                     return None
-            if (cost > available
-                    or tokens > run["token_limit"] - run["spent_tokens"] - run["reserved_tokens"]):
+            if cost > available or tokens > remaining:
+                if (run["reserved_tokens"] and cost <= available + run["reserved_micro"]
+                        and tokens <= remaining + run["reserved_tokens"]):
+                    raise ReservationBusy
+                money = cost > available
+                self._event(db, run_id, "BUDGET_DENIED", worker_id=worker_id,
+                            reason_code="COST" if money else "TOKENS",
+                            required=cost if money else tokens, available=max(0, available if money else remaining))
                 return None
             attempt = new_id()
             db.execute("""
@@ -1119,9 +1276,14 @@ class RunStore:
                 UPDATE runs SET reserved_micro = reserved_micro + ?, reserved_tokens = reserved_tokens + ?
                 WHERE id = ?
             """, (cost, tokens, run_id))
-            self._event(db, run_id, "ATTEMPT_RESERVED", attempt_id=attempt, worker_id=worker_id,
+            previous = db.execute("""
+                SELECT id FROM attempts WHERE run_id=? AND worker_id=? AND generation < ?
+                ORDER BY rowid DESC LIMIT 1
+            """, (run_id, worker_id, generation)).fetchone()
+            self._event(db, run_id, "ATTEMPT_RESERVED", snapshot_id=tracing.snapshot.get(),
+                        links=[previous[0]] if previous else [], attempt_id=attempt, worker_id=worker_id,
                         reserved_micro=cost, input_estimate=input_estimate, max_output_tokens=max_output,
-                        generation=generation)
+                        generation=generation, phase=run["state"], **tracing.purpose.get())
             return attempt
 
     def _attempt(self, db, run_id, attempt_id, generation):
@@ -1209,6 +1371,8 @@ class RunStore:
             run = self._run(db, run_id)
             limit = json.loads(run["spec"]).get("max_repo_bytes", 64 * 1024 * 1024)
             if amount > limit - worker["research_bytes"] or run["control"] == "stop":
+                self._event(db, run_id, "BUDGET_DENIED", reason_code="BYTES" if not run["control"] else "STOP",
+                            worker_id=worker_id, required=amount, available=limit - worker["research_bytes"])
                 return False
             db.execute("UPDATE workers SET research_bytes = research_bytes + ? WHERE run_id = ? AND id = ?",
                        (amount, run_id, worker_id))
@@ -1275,7 +1439,7 @@ class RunStore:
             return ids, recent
 
     def reset_context(self, run_id, worker_id, epoch, completed_turns, findings, summary,
-                      retained, history, reason, *, generation):
+                      retained, history, reason, *, generation, before_tokens=None, after_tokens=None):
         with self.transaction() as db:
             self._fence(db, run_id, worker_id, generation, "RESEARCH")
             self._require(db, run_id, "RESEARCH")
@@ -1298,6 +1462,7 @@ class RunStore:
             db.execute("UPDATE workers SET research_history = ? WHERE run_id = ? AND id = ?",
                        (encode(history), run_id, worker_id))
             self._event(db, run_id, "CONTEXT_RESET", checkpoint_id=checkpoint_id, worker_id=worker_id,
+                        before_tokens=before_tokens, after_tokens=after_tokens, generation=generation,
                         context_epoch=epoch + 1, fallback=reason != "structured", reason=reason,
                         last_committed_event_seq=seq, retained_protocol_items=len(retained))
 
@@ -1333,6 +1498,36 @@ class RunStore:
             )}
         return claims, evidence
 
+    def supplemented(self, run_id, task_id):
+        with self.transaction(write=False) as db:
+            return db.execute("""
+                SELECT 1 FROM events, json_each(events.body, '$.task_ids') AS t
+                WHERE events.run_id=? AND events.type='SUPPLEMENT_STARTED' AND t.value=?
+            """, (run_id, task_id)).fetchone() is not None
+
+    def begin_supplement(self, run_id, worker_id, generation, output, missing):
+        with self.transaction() as db:
+            self._fence(db, run_id, worker_id, generation, "RESEARCH")
+            if self._run(db, run_id)["control"] == "stop" or db.execute("""
+                SELECT 1 FROM events WHERE run_id=? AND type='SUPPLEMENT_STARTED'
+                AND json_extract(body, '$.worker_id')=?
+            """, (run_id, worker_id)).fetchone():
+                return False
+            history = json.loads(self._worker(db, run_id, worker_id)["research_history"])
+            known = [r[0] for r in db.execute(
+                "SELECT id FROM evidence WHERE run_id=? AND worker_id=?", (run_id, worker_id))]
+            prompt = {"role": "user", "content": encode({
+                "instruction": "Required questions remain unanswered. Search new scope or read new sources once.",
+                "missing": missing, "existing_evidence_ids": known[-30:],
+            })}
+            db.execute("UPDATE workers SET research_history=? WHERE run_id=? AND id=?",
+                       (encode(history + output + [prompt]), run_id, worker_id))
+            db.execute("UPDATE worker_context SET completed_turns=completed_turns+1 WHERE run_id=? AND worker_id=?",
+                       (run_id, worker_id))
+            self._event(db, run_id, "SUPPLEMENT_STARTED", worker_id=worker_id, generation=generation,
+                        task_ids=[t["task_id"] for t in missing], **tracing.correlation(run_id, worker_id))
+            return True
+
     def covered_rubrics(self, run_id):
         with self.transaction(write=False) as db:
             rows = db.execute("""
@@ -1344,15 +1539,46 @@ class RunStore:
             covered.setdefault(row["worker_id"], set()).add(row["rubric"])
         return covered
 
+    def archive_review(self, run_id, claim):
+        with self.transaction() as db:
+            self._require(db, run_id, "VERIFY")
+            initial = {k: claim[k] for k in ("statement", "status", "review_notes", "evidence_ids", "review_trace")
+                       if k in claim}
+            changed = db.execute("""
+                UPDATE claims SET body=json_set(body, '$.initial_review', json(?))
+                WHERE run_id=? AND id=? AND json_extract(body, '$.initial_review') IS NULL
+            """, (encode(initial), run_id, claim["claim_id"]))
+            if changed.rowcount:
+                self._event(db, run_id, "CLAIM_REVIEWED", claim_id=claim["claim_id"], revision=1,
+                            status=claim["status"], snapshot_id=claim["snapshot_id"], method="semantic",
+                            evidence_ids=claim["evidence_ids"], **claim.get("review_trace", {}))
+
     def save_verification(self, run_id, claims):
         with self.transaction() as db:
             self._require(db, run_id, "VERIFY")
             db.executemany("UPDATE claims SET body = ? WHERE run_id = ? AND id = ?",
                            [(encode(claim), run_id, claim["claim_id"]) for claim in claims])
+            for claim in claims:
+                self._event(db, run_id, "CLAIM_REVIEWED", claim_id=claim["claim_id"],
+                            task_ids=[claim["task_id"]] if claim.get("task_id") else [],
+                            snapshot_id=claim["snapshot_id"], evidence_ids=claim["evidence_ids"],
+                            revision=1 + int("initial_review" in claim), status=claim["status"],
+                            **claim.get("review_trace", {}))
             self._transition(db, run_id, "VERIFY", "SYNTHESIZE")
 
     def seal(self, run_id, state, report):
         with self.transaction() as db:
+            for task in report.get("tasks", []):
+                self._event(db, run_id, "TASK_EVALUATED", task_ids=[task["task_id"]],
+                            snapshot_id=task["snapshot_id"], status=task["status"],
+                            plan_version=report.get("plan_version"), links=task["claim_ids"],
+                            reason_code="PREREQUISITE" if task["blocked_by"] else
+                            "MISSING_CRITERIA" if task["missing_criteria"] else task["status"])
+            for verdict in report.get("verdicts", []):
+                self._event(db, run_id, "VERDICT_REVIEWED", verdict_id=verdict["verdict_id"],
+                            status=verdict["status"], links=[key for side in verdict["sides"]
+                                                            for key in side["claim_ids"]],
+                            **verdict.get("review_trace", {}))
             self._transition(db, run_id, "SYNTHESIZE", state)
             db.execute("UPDATE runs SET report = ? WHERE id = ?", (json.dumps(report, ensure_ascii=False, separators=(",", ":")), run_id))
 

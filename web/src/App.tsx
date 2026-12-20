@@ -38,7 +38,8 @@ import { LaunchForm } from "./components/LaunchForm";
 import { MatrixReportView } from "./components/MatrixReportView";
 import { SealedRunActions } from "./components/SealedRunActions";
 import { TelemetryPanel } from "./components/TelemetryPanel";
-import { formatMicro, isTerminalPhase, MODE_LABELS, PHASE_LABELS } from "./format";
+import { RunSettings } from "./components/RunSettings";
+import { isTerminalPhase, MODE_LABELS, PHASE_LABELS } from "./format";
 import type {
   ApprovalRecord,
   FollowUpRecord,
@@ -235,6 +236,14 @@ export function App() {
   const [telemetryByRun, setTelemetryByRun] = useState<Record<string, TelemetryResponse>>({});
 
   const [launchOpen, setLaunchOpen] = useState<boolean>(initial.runIds.length === 0);
+  const [traceId, setTraceId] = useState("");
+  useEffect(() => setTraceId(""), [activeRunId]);
+  function openTrace(id: string) {
+    setTraceId(id);
+    setActiveEvidenceId(null);
+    setRightTab("telemetry");
+    setMobilePane("right");
+  }
   const [rightTab, setRightTab] = useState<RightTab>("report");
   const [mobilePane, setMobilePane] = useState<MobilePane>("left");
   const [activeEvidenceId, setActiveEvidenceId] = useState<string | null>(null);
@@ -377,7 +386,7 @@ export function App() {
           if (current.some((item) => item.seq === event.seq)) {
             return prev;
           }
-          const next = [...current, event].sort((a, b) => a.seq - b.seq);
+          const next = [...current, event].sort((a, b) => a.seq - b.seq).slice(-300);
           savePersistedEvents(activeRunId, next);
           return { ...prev, [activeRunId]: next };
         });
@@ -575,10 +584,6 @@ export function App() {
         mode: activeRun.mode,
         baseline_run_id: activeRun.run_id,
         repositories,
-        budget_micro: activeRun.budget.budget_micro,
-        verify_floor_micro: activeRun.budget.verify_floor_micro,
-        synthesize_floor_micro: activeRun.budget.synthesize_floor_micro,
-        token_limit: activeRun.budget.token_limit,
       });
       ingestRunView(derived);
       setActiveRunId(derived.run_id);
@@ -677,7 +682,7 @@ export function App() {
               </div>
             )}
 
-            {/* Theme Switcher */}
+            <RunSettings />
             <div
               role="group"
               aria-label="主题外观切换"
@@ -909,18 +914,6 @@ export function App() {
                 })}
               </div>
 
-              {/* Quick Budget Strip */}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-stone-50 px-3 py-2 text-[11px] text-stone-600 dark:bg-zinc-950 dark:text-zinc-400">
-                <span>
-                  已花费 <strong className="font-mono">{formatMicro(activeRun.budget.spent_micro)}</strong>
-                </span>
-                <span>
-                  上限{" "}
-                  <span className="font-mono">
-                    {activeRun.budget.budget_micro.toLocaleString("zh-CN")} 微元
-                  </span>
-                </span>
-              </div>
 
               {/* Two-Tier Active Controls during RESEARCH */}
               {activeRun.state === "RESEARCH" && (
@@ -1071,7 +1064,7 @@ export function App() {
                 }`}
               >
                 <Activity className="h-3.5 w-3.5" />
-                <span>运行遥测面板</span>
+                <span>运行轨迹与费用</span>
               </button>
             </div>
 
@@ -1107,6 +1100,11 @@ export function App() {
             </div>
           ) : rightTab === "telemetry" ? (
             <TelemetryPanel
+              key={activeRun.run_id}
+              runId={activeRun.run_id}
+              focus={traceId}
+              onClear={() => setTraceId("")}
+              onEvidence={handleOpenEvidence}
               budget={activeRun.budget}
               priceBook={activeRun.price_book}
               telemetry={activeTelemetry}
@@ -1115,7 +1113,7 @@ export function App() {
               onRefresh={() => void refreshTelemetry(activeRun.run_id)}
             />
           ) : activeRun.report ? (
-            <MatrixReportView report={activeRun.report} onOpenEvidence={handleOpenEvidence} />
+            <MatrixReportView onTrace={openTrace} report={activeRun.report} onOpenEvidence={handleOpenEvidence} />
           ) : activeRun.state === "FAILED" ? (
             <div
               data-testid="failed-run-placeholder"
@@ -1153,6 +1151,8 @@ export function App() {
         <EvidenceDrawer
           runId={activeRun.run_id}
           evidenceId={activeEvidenceId}
+          onTrace={openTrace}
+          claims={activeRun.report?.matrix.flatMap(row => Object.values(row.cells).flatMap(cell => cell.claims)) ?? []}
           onClose={() => setActiveEvidenceId(null)}
         />
       )}

@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from repo_research.app import create_app
 from repo_research.cli import main
-from test_app import completed, create_run, decide, skim_message, structured_message
+from test_app import review_response, completed, create_run, decide, skim_message, structured_message
 from test_search_proof import call, finish, tool_results
 
 
@@ -17,6 +17,8 @@ def followup_fixture(request):
     body = json.loads(request.content)
     name = body["text"]["format"]["name"]
     packet = json.loads(body["input"][-1]["content"])
+    if name == "claim_review":
+        return review_response()
     if name == "skim":
         output = skim_message(packet["files"][0]["evidence_id"])
     else:
@@ -143,7 +145,7 @@ def test_derived_plan_applies_conservative_reuse(data_dir, remote, changed_path,
         assert [item["subject"] for item in derived["approvals"]] == ["ResearchPlan"]
         candidate, = derived["approval"]["body"]["snapshots"]
         assert candidate["reuse_mode"] == reuse and candidate["commit_sha"] == target
-        assert sent == ["skim"]
+        assert sent == ["skim", "claim_review"]
 
         assert decide(client, derived, "plan").status_code == 200
         result = client.get(f"/runs/{derived['run_id']}").json()
@@ -152,7 +154,7 @@ def test_derived_plan_applies_conservative_reuse(data_dir, remote, changed_path,
         if reuse == "DIRTY_REVERIFY":
             assert not claims
             assert candidate["dirty_leads"][0]["baseline_claim_id"] == claim["claim_id"]
-            assert sent == ["skim", "deep"]
+            assert sent == ["skim", "claim_review", "deep", "deep"]
         else:
             cloned, = claims
             assert cloned["inherited_from_claim_id"] == claim["claim_id"]
@@ -162,7 +164,7 @@ def test_derived_plan_applies_conservative_reuse(data_dir, remote, changed_path,
             assert evidence["commit_sha"] == target
             assert evidence["inherited_from_evidence_id"] == claim["evidence_ids"][0]
             assert client.get(f"{base}/evidence/{evidence_id}").status_code == 404
-            assert sent == ["skim"]
+            assert sent == ["skim", "claim_review"]
 
 
 def test_config_change_replaces_stale_claim_in_new_comparison(data_dir, remote):
@@ -200,7 +202,7 @@ def test_config_change_replaces_stale_claim_in_new_comparison(data_dir, remote):
                            "evidence_ids": claim["evidence_ids"]} for row, claim in zip(rows, findings)],
             }]}, message_id=stage)]
         else:
-            assert stage == "verdict_review"
+            assert stage in {"claim_review", "verdict_review"}
             output = [structured_message({"status": "SUPPORTED", "review_notes": "Both sides checked"},
                                          message_id=stage)]
         return httpx.Response(200, text=completed(output))
@@ -256,4 +258,4 @@ def test_cli_followup_and_unchanged_derivation_share_the_original_session(data_d
     derived = run(["run", "-"], {**limits, "baseline_run_id": baseline["run_id"]})
     assert derived["session_id"] == baseline["session_id"]
     assert derived["budget"]["spent_micro"] == 0
-    assert stages == ["skim", "followup"]
+    assert stages == ["skim", "claim_review", "followup"]

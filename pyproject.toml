@@ -15,7 +15,7 @@ classifiers = [
     "Topic :: Software Development :: Documentation",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
-dependencies = ["fastapi", "httpx", "pydantic>=2", "uvicorn"]
+dependencies = ["packaging>=24", "fastapi", "httpx", "pydantic>=2", "uvicorn"]
 
 [project.optional-dependencies]
 test = ["pytest", "pytest-asyncio"]

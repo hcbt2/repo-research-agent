@@ -10,13 +10,15 @@ from fastapi.testclient import TestClient
 
 from repo_research.app import create_app
 
-from test_app import completed, create_run, decide, skim_message, structured_message
+from test_app import review_response, completed, create_run, decide, skim_message, structured_message
 
 
 def model_response(request):
     body = json.loads(request.content)
     stage = body["text"]["format"]["name"]
     packet = json.loads(body["input"][-1]["content"])
+    if stage == "claim_review":
+        return review_response()
     output = {
         "synthesis": lambda: structured_message({"verdicts": []}, message_id="synthesis"),
         "skim": lambda: skim_message(packet["files"][0]["evidence_id"]),
@@ -43,13 +45,21 @@ def test_terminal_stream_replays_exactly_the_events_after_last_event_id(data_dir
             (f"id: {event['seq']}", f"event: {event['type']}", event) for event in events[2:]
         ]
         telemetry = client.get(f"{base}/telemetry").json()
-        # A single SKIM call costs ceil(0.2 + 1.6 + 0.9) = 3 micro.
-        assert telemetry["total_cost_micro"] == 3
+        # SKIM and VERIFY each cost ceil(0.2 + 1.6 + 0.9) = 3 micro.
+        assert telemetry["total_cost_micro"] == 6
         assert telemetry["tokens"] == {
-            "hit_tokens": 2, "miss_tokens": 8, "output_tokens": 3, "total_input_tokens": 10,
+            "hit_tokens": 4, "miss_tokens": 16, "output_tokens": 6, "total_input_tokens": 20,
         }
         assert telemetry["cache_hit_rate"] == 0.2
-        assert len(telemetry["attempts"]) == 1
+        assert len(telemetry["attempts"]) == 2
+        assert sum(x["measured_micro"] for x in telemetry["breakdown"]) == 6
+        assert not any(x["reserved_micro"] for x in telemetry["breakdown"])
+        claim, = [e for e in events if e["type"] == "CLAIM_RECORDED"]
+        review, = [e for e in events if e["type"] == "CLAIM_REVIEWED"]
+        assert claim["claim_id"] == review["claim_id"]
+        assert claim["attempt_id"] != review["attempt_id"]
+        assert claim["evidence_ids"] == review["evidence_ids"]
+        assert client.get(f"{base}/events?after=1&limit=2").json() == events[1:3]
 
 
 def test_specified_spec_revisions_supersede_pending_approvals(client):
@@ -129,8 +139,10 @@ def test_plan_can_be_edited_in_both_channels(data_dir, remote):
         base = f"/runs/{run['run_id']}"
         assert decide(client, run, "spec").status_code == 200
         original = client.get(base).json()
+        denied = client.patch(f"{base}/plan", json={"subject_version": 1, "draft": {"budget_micro": 120_000}})
+        assert denied.status_code in {400, 422}
         revised = client.patch(f"{base}/plan", json={"subject_version": 1, "draft": {
-            "goal": "Form edit", "rubric": ["architecture", "build"], "budget_micro": 120_000,
+            "goal": "Form edit", "rubric": ["architecture", "build"],
         }})
         assert revised.status_code == 200, revised.text
         chat = client.patch(f"{base}/plan", json={"subject_version": 2, "message": "Use Skim only"})
@@ -139,7 +151,7 @@ def test_plan_can_be_edited_in_both_channels(data_dir, remote):
         assert latest["approval"]["body"]["goal"] == "Chat edit"
         assert latest["approval"]["body"]["snapshots"][0]["depth"] == "SKIM"
         assert latest["approval"]["body"]["rubric"] == ["architecture", "build"]
-        assert latest["approval"]["body"]["budget"]["budget_micro"] == 120_000
+        assert latest["approval"]["body"]["budget"]["budget_micro"] == 100_000
         assert [item["status"] for item in latest["approvals"]] == [
             "ACCEPTED", "SUPERSEDED", "SUPERSEDED", "PENDING",
         ]
@@ -147,7 +159,7 @@ def test_plan_can_be_edited_in_both_channels(data_dir, remote):
         assert latest["budget"]["budget_micro"] == 100_000
         assert decide(client, original, "obsolete").status_code == 409
         assert decide(client, latest, "approved").status_code == 200
-        assert client.get(base).json()["budget"]["budget_micro"] == 120_000
+        assert client.get(base).json()["budget"]["budget_micro"] == 100_000
 
 
 def search_call():
