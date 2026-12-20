@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 import httpx
 from pydantic import ValidationError
 
+from .contracts import Settings
 from .contracts import Conflict, Decision, FollowUpInput, RunInput, SessionInput, SpecUpdate
 from .discovery import GitHubDiscovery, github_client
 from .followup import FollowUpLedger, ask_followup
@@ -74,6 +75,14 @@ def create_app(
     @app.exception_handler(Conflict)
     async def conflict(request: Request, error: Conflict):
         return JSONResponse({"detail": str(error)}, status_code=409)
+
+    @app.get("/settings")
+    async def settings(request: Request):
+        return request.app.state.harness.store.settings()
+
+    @app.put("/settings")
+    async def update_settings(request: Request, payload: Settings):
+        return request.app.state.harness.store.settings(payload)
 
     @app.post("/sessions", status_code=201)
     async def create_session(request: Request, payload: SessionInput | None = None):

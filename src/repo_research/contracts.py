@@ -193,6 +193,10 @@ class SchedulingOptions(Payload):
     max_repo_seconds: Annotated[float, Field(gt=0, le=3600)] = 120
 
 
+class Settings(Payload):
+    budget_micro: Money | None = None
+
+
 class RunInput(ContextOptions, SchedulingOptions):
     mode: Mode | None = None
     baseline_run_id: Label | None = None
@@ -206,10 +210,10 @@ class RunInput(ContextOptions, SchedulingOptions):
     anchor: AnchorInput | None = None
     candidate_depth: Literal["SKIM", "DEEP"] | None = None
     price_book: PriceBook = Field(default_factory=default_price_book)
-    budget_micro: Money
+    budget_micro: Money = 250_000
     verify_floor_micro: Money = 0
     synthesize_floor_micro: Money = 0
-    token_limit: Annotated[int, Field(strict=True, gt=0, le=MAX_INT)]
+    token_limit: Annotated[int, Field(strict=True, gt=0, le=MAX_INT)] = 400_000
 
     synthesis_safe_token_limit: Annotated[int, Field(strict=True, gt=0, le=SYNTHESIS_SAFE_TOKEN_LIMIT)] = (
         SYNTHESIS_SAFE_TOKEN_LIMIT

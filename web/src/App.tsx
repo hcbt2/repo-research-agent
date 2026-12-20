@@ -38,7 +38,8 @@ import { LaunchForm } from "./components/LaunchForm";
 import { MatrixReportView } from "./components/MatrixReportView";
 import { SealedRunActions } from "./components/SealedRunActions";
 import { TelemetryPanel } from "./components/TelemetryPanel";
-import { formatMicro, isTerminalPhase, MODE_LABELS, PHASE_LABELS } from "./format";
+import { RunSettings } from "./components/RunSettings";
+import { isTerminalPhase, MODE_LABELS, PHASE_LABELS } from "./format";
 import type {
   ApprovalRecord,
   FollowUpRecord,
@@ -575,10 +576,6 @@ export function App() {
         mode: activeRun.mode,
         baseline_run_id: activeRun.run_id,
         repositories,
-        budget_micro: activeRun.budget.budget_micro,
-        verify_floor_micro: activeRun.budget.verify_floor_micro,
-        synthesize_floor_micro: activeRun.budget.synthesize_floor_micro,
-        token_limit: activeRun.budget.token_limit,
       });
       ingestRunView(derived);
       setActiveRunId(derived.run_id);
@@ -677,7 +674,7 @@ export function App() {
               </div>
             )}
 
-            {/* Theme Switcher */}
+            <RunSettings />
             <div
               role="group"
               aria-label="主题外观切换"
@@ -909,18 +906,6 @@ export function App() {
                 })}
               </div>
 
-              {/* Quick Budget Strip */}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-stone-50 px-3 py-2 text-[11px] text-stone-600 dark:bg-zinc-950 dark:text-zinc-400">
-                <span>
-                  已花费 <strong className="font-mono">{formatMicro(activeRun.budget.spent_micro)}</strong>
-                </span>
-                <span>
-                  上限{" "}
-                  <span className="font-mono">
-                    {activeRun.budget.budget_micro.toLocaleString("zh-CN")} 微元
-                  </span>
-                </span>
-              </div>
 
               {/* Two-Tier Active Controls during RESEARCH */}
               {activeRun.state === "RESEARCH" && (

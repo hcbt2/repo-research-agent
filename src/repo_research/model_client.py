@@ -4,6 +4,8 @@ from contextvars import ContextVar
 import httpx
 
 from . import tracing
+from .run_store import ReservationBusy
+import asyncio
 from pydantic import ValidationError
 
 from .run_store import encode, new_id
@@ -190,7 +192,12 @@ class ModelClient:
         tracing.request.set(None)
         tracing.purpose.set({"purpose": (options.get("text_format") or {}).get("name", "tools"),
                              "model": self.model})
-        attempt = ledger.reserve(run_id, worker_id, input_estimate, max_output, generation=generation)
+        while True:
+            try:
+                attempt = ledger.reserve(run_id, worker_id, input_estimate, max_output, generation=generation)
+                break
+            except ReservationBusy:
+                await asyncio.sleep(0.05)
         if attempt is None:
             raise BudgetExhausted("model attempt exceeds available budget or token limit")
 

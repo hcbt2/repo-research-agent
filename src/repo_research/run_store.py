@@ -49,6 +49,10 @@ class StaleGeneration(Conflict):
     pass
 
 
+class ReservationBusy(Exception):
+    pass
+
+
 class RunStore:
     def __init__(self, directory: Path):
         directory.mkdir(parents=True, exist_ok=True)
@@ -56,6 +60,7 @@ class RunStore:
         with self.transaction() as db:
             db.executescript("""
                 PRAGMA journal_mode = WAL;
+                CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, budget_micro INTEGER);
                 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY);
                 CREATE TABLE IF NOT EXISTS runs (
                     id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id),
@@ -197,6 +202,13 @@ class RunStore:
         finally:
             db.close()
 
+    def settings(self, update=None):
+        with self.transaction(write=update is not None) as db:
+            if update is not None:
+                db.execute("INSERT OR REPLACE INTO settings VALUES (1, ?)", (update.budget_micro,))
+            row = db.execute("SELECT budget_micro FROM settings WHERE id=1").fetchone()
+            return {"budget_micro": row[0] if row else None}
+
     def create_session(self, mode="SPECIFIED"):
         session_id = new_id()
         with self.transaction() as db:
@@ -209,11 +221,25 @@ class RunStore:
             session = db.execute("SELECT mode FROM sessions WHERE id = ?", (session_id,)).fetchone()
             if session is None:
                 raise KeyError(session_id)
+            configured = db.execute("SELECT budget_micro FROM settings WHERE id=1").fetchone()
+            cap = configured[0] if configured else None
+            limits = {}
+            if cap is not None:
+                limits["budget_micro"] = min(payload.budget_micro, cap) if "budget_micro" in payload.model_fields_set else cap
+            if payload.baseline_run_id:
+                parent = self._run(db, payload.baseline_run_id)
+                for key in ("budget_micro", "token_limit"):
+                    if key not in payload.model_fields_set:
+                        limits[key] = min(parent[key], limits.get(key, getattr(payload, key)))
+            automatic = not {"verify_floor_micro", "synthesize_floor_micro"} & payload.model_fields_set
+            payload = payload.model_copy(update=limits)
+            payload.validate_limits()
             inputs = None
             if payload.baseline_run_id is None:
                 spec = payload.spec(session["mode"])
             else:
                 spec, inputs = self._derived_inputs(db, session_id, payload)
+            spec["automatic_reserve"] = automatic
             state = "SKIM" if inputs is not None else "WAIT_SPEC"
             db.execute("""
                 INSERT INTO runs(id, session_id, state, spec, price_book, budget_micro,
@@ -644,6 +670,8 @@ class RunStore:
                     selections = [{key: item[key] for key in ("snapshot_id", "depth") if key in item}
                                   if isinstance(item, dict) else item for item in selections]
                 revision = PlanDraft.model_validate({"goal": body["goal"], **draft, "snapshots": selections})
+                if any(getattr(revision, key) is not None for key in PLAN_LIMITS):
+                    raise ValueError("resource limits are locked at creation")
                 ids = [entry.snapshot_id for entry in revision.snapshots]
                 if len(set(ids)) != len(ids) or set(ids) - candidates.keys():
                     raise ValueError("plan must select distinct Snapshots from the candidate pool")
@@ -663,8 +691,6 @@ class RunStore:
                                if getattr(revision, key) is not None})
                 run = self._run(db, run_id)
                 budget, available = self._plan_budget(run, limits)
-                prices = json.loads(run["price_book"])
-                estimate = charge(8192 * max(prices["p_hit"], prices["p_miss"]) + 1024 * prices["p_out"])
                 snapshots = []
                 for selection in revision.snapshots:
                     item = {**candidates[selection.snapshot_id], "depth": selection.depth}
@@ -672,20 +698,12 @@ class RunStore:
                     if item["skim"] is not None:
                         item["status"] = "SKIMMED"
                     item.pop("estimated_next_attempt_micro", None)
-                    if selection.depth == "DEEP":
-                        item["estimated_next_attempt_micro"] = estimate
                     snapshots.append(item)
-                estimated = sum(item.get("estimated_next_attempt_micro", 0) for item in snapshots)
                 body.update(goal=revision.goal, snapshots=snapshots, rubric=new_rubric, budget=budget,
                             information_gaps=list(dict.fromkeys(
                                 gap for item in snapshots
                                 for gap in (item["skim"] or {}).get("information_gaps", [])
-                            )), budget_estimate={
-                                "estimated_deep_micro": estimated,
-                                "remaining_exploration_micro": max(0, available - estimated),
-                                "verify_floor_micro": budget["verify_floor_micro"],
-                                "synthesize_floor_micro": budget["synthesize_floor_micro"],
-                            })
+                            )))
                 if "structured_rubric" in body:
                     dimensions = {item["id"]: item for item in body["structured_rubric"]}
                     body["structured_rubric"] = [
@@ -1111,10 +1129,24 @@ class RunStore:
             cost = charge(input_estimate * input_price + max_output * prices["p_out"])
             tokens = input_estimate + max_output
             available = run["budget_micro"] - run["spent_micro"] - run["reserved_micro"]
-            if run["state"] != "SYNTHESIZE":
-                available -= run["synthesize_floor_micro"]
-            if run["state"] not in {"VERIFY", "SYNTHESIZE"}:
-                available -= run["verify_floor_micro"]
+            remaining = run["token_limit"] - run["spent_tokens"] - run["reserved_tokens"]
+            spec = json.loads(run["spec"])
+            if db.execute("SELECT 1 FROM events WHERE run_id=? AND type='ATTEMPT_EXCEEDED_RESERVATION'",
+                          (run_id,)).fetchone():
+                self._event(db, run_id, "BUDGET_DENIED", worker_id=worker_id, reason_code="OVERRUN")
+                return None
+            if spec.get("automatic_reserve"):
+                # One compact review and, for comparisons, one compact synthesis.
+                short = charge(2048 * input_price + 1024 * prices["p_out"])
+                count = int(run["state"] not in {"VERIFY", "SYNTHESIZE"})
+                count += int(run["state"] != "SYNTHESIZE" and len(spec.get("repositories", [])) != 1)
+                available -= count * short
+                remaining -= count * 3072
+            else:
+                if run["state"] != "SYNTHESIZE":
+                    available -= run["synthesize_floor_micro"]
+                if run["state"] not in {"VERIFY", "SYNTHESIZE"}:
+                    available -= run["verify_floor_micro"]
             if run["state"] == "RESEARCH":
                 options = json.loads(run["spec"])
                 spent = db.execute("""
@@ -1124,9 +1156,18 @@ class RunStore:
                 if (run["control"] == "stop"
                         or spent[0] >= options.get("max_repo_turns", 32)
                         or cost > options.get("max_repo_micro", 2**63 - 1) - spent[1]):
+                    reason = "STOP" if run["control"] == "stop" else (
+                        "TURNS" if spent[0] >= options.get("max_repo_turns", 32) else "REPO_COST")
+                    self._event(db, run_id, "BUDGET_DENIED", worker_id=worker_id, reason_code=reason)
                     return None
-            if (cost > available
-                    or tokens > run["token_limit"] - run["spent_tokens"] - run["reserved_tokens"]):
+            if cost > available or tokens > remaining:
+                if (run["reserved_tokens"] and cost <= available + run["reserved_micro"]
+                        and tokens <= remaining + run["reserved_tokens"]):
+                    raise ReservationBusy
+                money = cost > available
+                self._event(db, run_id, "BUDGET_DENIED", worker_id=worker_id,
+                            reason_code="COST" if money else "TOKENS",
+                            required=cost if money else tokens, available=max(0, available if money else remaining))
                 return None
             attempt = new_id()
             db.execute("""

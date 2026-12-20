@@ -77,6 +77,7 @@ class GoldCase(Payload):
 class ScoredClaim(Payload):
     id: Label
     checkpoint: Label | None = None
+    rubric: Label | None = None
     status: Truth
     statement: str = ""
     citations: list[SourceRange] = Field(default_factory=list)

@@ -168,15 +168,6 @@ export function ApprovalCard({
     });
   };
 
-  const availableDeepMicro = Math.max(
-    0,
-    budget.budget_micro -
-      budget.spent_micro -
-      budget.reserved_micro -
-      budget.verify_floor_micro -
-      budget.synthesize_floor_micro,
-  );
-
   const rubricLabels: Array<{ id: string; isHard: boolean; desc?: string }> = (() => {
     const hardSet = new Set(
       Array.isArray(body.hard_constraints) ? (body.hard_constraints as string[]) : [],
@@ -323,7 +314,7 @@ export function ApprovalCard({
           </div>
         )}
 
-        {/* ResearchPlan Snapshot Table & Budget Forecast */}
+        {/* ResearchPlan Snapshot Table */}
         {!isSpec && (
           <div className="space-y-2.5">
             <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-2.5 dark:border-zinc-800 dark:bg-zinc-950/60">
@@ -331,18 +322,10 @@ export function ApprovalCard({
                 <span className="font-semibold text-stone-700 dark:text-zinc-300">
                   候选快照与取证深度（{planSnapshots.length} 个仓库）
                 </span>
-                <span className="text-stone-500 dark:text-zinc-400">
-                  剩余可分配深挖预算：{formatMicro(availableDeepMicro)}（已扣除核验/综合保底{" "}
-                  {formatMicro(budget.verify_floor_micro + budget.synthesize_floor_micro)}）
-                </span>
               </div>
-              {typeof (body.budget_estimate as { estimated_deep_micro?: number } | undefined)
-                ?.estimated_deep_micro === "number" && (
-                <p className="mt-1 text-[11px] text-stone-500 dark:text-zinc-400">
-                  计划深挖预估 {formatMicro((body.budget_estimate as { estimated_deep_micro: number }).estimated_deep_micro)}
-                </p>
-              )}
-
+              {body.budget && (body.budget as BudgetState).budget_micro !== budget.budget_micro ? (
+                <p>历史审批费用上限 {formatMicro(budget.budget_micro)} → {formatMicro((body.budget as BudgetState).budget_micro)}</p>
+              ) : null}
               <div className="mt-2 space-y-1.5">
                 {planSnapshots.map((snap, idx) => (
                   <div

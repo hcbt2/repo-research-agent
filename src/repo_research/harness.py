@@ -352,16 +352,6 @@ class Harness:
 
     @staticmethod
     def allocate_candidate_depth(snapshots, spec, run, explicit_depths, covered):
-        budget, prices = run["budget"], run["price_book"]
-        micro = (budget["budget_micro"] - budget["spent_micro"] - budget["reserved_micro"]
-                 - budget["verify_floor_micro"] - budget["synthesize_floor_micro"])
-        tokens = budget["token_limit"] - budget["spent_tokens"] - budget["reserved_tokens"]
-        estimated_input = 8192
-        estimated_tokens = estimated_input + MAX_OUTPUT_TOKENS
-        estimated_micro = charge(estimated_input * max(prices["p_hit"], prices["p_miss"])
-                                 + MAX_OUTPUT_TOKENS * prices["p_out"])
-        initial = micro
-
         def gaps(item):
             missing = set(spec["rubric"]) - covered.get(item["snapshot_id"], set())
             return [*(item.get("skim") or {}).get("information_gaps", []),
@@ -376,39 +366,18 @@ class Harness:
                 item["depth_reason"] = "verified_baseline_reuse"
                 continue
             if item.get("reuse_mode") == "DIRTY_REVERIFY":
-                item.update(depth_reason="prior_claims_require_reverification",
-                            estimated_next_attempt_micro=estimated_micro)
-                micro -= estimated_micro
-                tokens -= estimated_tokens
+                item["depth_reason"] = "prior_claims_require_reverification"
                 continue
             explicit = explicit_depths.get(item["snapshot_id"], spec.get("candidate_depth"))
             if explicit:
                 item.update(depth=explicit, depth_reason="requested_depth")
-                if explicit == "DEEP" and item["skim"] is not None:
-                    item["estimated_next_attempt_micro"] = estimated_micro
-                    micro -= estimated_micro
-                    tokens -= estimated_tokens
             elif item["skim"] is None:
                 item["depth_reason"] = "skim_unavailable"
-            elif not gaps(item):
-                item["depth_reason"] = "no_reported_information_gaps"
-            elif estimated_micro <= micro and estimated_tokens <= tokens:
-                item.update(depth="DEEP", depth_reason="information_gaps_and_budget",
-                            estimated_next_attempt_micro=estimated_micro)
-                micro -= estimated_micro
-                tokens -= estimated_tokens
+            elif gaps(item):
+                item.update(depth="DEEP", depth_reason="information_gaps")
             else:
-                item.update(depth_reason="insufficient_budget_for_deep_estimate",
-                            status="BUDGET_EXHAUSTED")
-        return {
-            "information_gaps": list(dict.fromkeys(gap for item in snapshots for gap in gaps(item))),
-            "budget_estimate": {
-                "estimated_deep_micro": initial - micro,
-                "remaining_exploration_micro": max(0, micro),
-                "verify_floor_micro": budget["verify_floor_micro"],
-                "synthesize_floor_micro": budget["synthesize_floor_micro"],
-            },
-        }
+                item["depth_reason"] = "no_reported_information_gaps"
+        return {"information_gaps": list(dict.fromkeys(gap for item in snapshots for gap in gaps(item)))}
 
     async def profile(self, run_id, snapshot, spec, item, phase="SKIM", *, generation=None):
         worker_id = snapshot.snapshot_id

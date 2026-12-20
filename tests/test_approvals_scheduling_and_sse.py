@@ -129,8 +129,10 @@ def test_plan_can_be_edited_in_both_channels(data_dir, remote):
         base = f"/runs/{run['run_id']}"
         assert decide(client, run, "spec").status_code == 200
         original = client.get(base).json()
+        denied = client.patch(f"{base}/plan", json={"subject_version": 1, "draft": {"budget_micro": 120_000}})
+        assert denied.status_code in {400, 422}
         revised = client.patch(f"{base}/plan", json={"subject_version": 1, "draft": {
-            "goal": "Form edit", "rubric": ["architecture", "build"], "budget_micro": 120_000,
+            "goal": "Form edit", "rubric": ["architecture", "build"],
         }})
         assert revised.status_code == 200, revised.text
         chat = client.patch(f"{base}/plan", json={"subject_version": 2, "message": "Use Skim only"})
@@ -139,7 +141,7 @@ def test_plan_can_be_edited_in_both_channels(data_dir, remote):
         assert latest["approval"]["body"]["goal"] == "Chat edit"
         assert latest["approval"]["body"]["snapshots"][0]["depth"] == "SKIM"
         assert latest["approval"]["body"]["rubric"] == ["architecture", "build"]
-        assert latest["approval"]["body"]["budget"]["budget_micro"] == 120_000
+        assert latest["approval"]["body"]["budget"]["budget_micro"] == 100_000
         assert [item["status"] for item in latest["approvals"]] == [
             "ACCEPTED", "SUPERSEDED", "SUPERSEDED", "PENDING",
         ]
@@ -147,7 +149,7 @@ def test_plan_can_be_edited_in_both_channels(data_dir, remote):
         assert latest["budget"]["budget_micro"] == 100_000
         assert decide(client, original, "obsolete").status_code == 409
         assert decide(client, latest, "approved").status_code == 200
-        assert client.get(base).json()["budget"]["budget_micro"] == 120_000
+        assert client.get(base).json()["budget"]["budget_micro"] == 100_000
 
 
 def search_call():

@@ -39,10 +39,6 @@ export function LaunchForm({ busy, onLaunch }: LaunchFormProps) {
     { repo_identity: "tiangolo/typer", ref: "main", depth: "DEEP" },
   ]);
 
-  const [budgetMicro, setBudgetMicro] = useState(250_000);
-  const [verifyFloorMicro, setVerifyFloorMicro] = useState(20_000);
-  const [synthesizeFloorMicro, setSynthesizeFloorMicro] = useState(20_000);
-  const [tokenLimit, setTokenLimit] = useState(400_000);
   const [formError, setFormError] = useState<string | null>(null);
 
   const splitCsv = (raw: string) =>
@@ -54,13 +50,6 @@ export function LaunchForm({ busy, onLaunch }: LaunchFormProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-
-    const commonLimits = {
-      budget_micro: Math.max(100, Number(budgetMicro) || 250_000),
-      verify_floor_micro: Math.max(0, Number(verifyFloorMicro) || 0),
-      synthesize_floor_micro: Math.max(0, Number(synthesizeFloorMicro) || 0),
-      token_limit: Math.max(1000, Number(tokenLimit) || 400_000),
-    };
 
     if (mode === "SPECIFIED") {
       const cleanedRepos = repositories
@@ -81,7 +70,6 @@ export function LaunchForm({ busy, onLaunch }: LaunchFormProps) {
         repositories: cleanedRepos,
         rubric: rubricList,
         hard_constraints: splitCsv(specifiedHardText),
-        ...commonLimits,
       });
       return;
     }
@@ -144,7 +132,6 @@ export function LaunchForm({ busy, onLaunch }: LaunchFormProps) {
         max_size_kb: null,
       },
       ...(anchor ? { anchor } : {}),
-      ...commonLimits,
     });
   };
 
@@ -494,58 +481,6 @@ export function LaunchForm({ busy, onLaunch }: LaunchFormProps) {
           </label>
         </div>
       )}
-
-      {/* Budget Summary Row */}
-      <details className="mb-3 rounded-xl border border-stone-200/80 bg-stone-50/70 px-3 py-2 text-xs dark:border-zinc-800 dark:bg-zinc-950/60">
-        <summary className="cursor-pointer font-medium text-stone-700 select-none dark:text-zinc-300">
-          预算与保底额度设置（上限 {budgetMicro.toLocaleString("zh-CN")} 微元 /{" "}
-          {tokenLimit.toLocaleString("zh-CN")} Tokens）
-        </summary>
-        <div className="mt-2.5 grid grid-cols-2 gap-2">
-          <label>
-            <span className="mb-0.5 block text-[11px] text-stone-500">总预算上限（微元）</span>
-            <input
-              type="number"
-              min={100}
-              data-testid="budget-micro-input"
-              value={budgetMicro}
-              onChange={(e) => setBudgetMicro(Number(e.target.value))}
-              className="w-full rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900"
-            />
-          </label>
-          <label>
-            <span className="mb-0.5 block text-[11px] text-stone-500">总 Token 上限</span>
-            <input
-              type="number"
-              min={1000}
-              data-testid="token-limit-input"
-              value={tokenLimit}
-              onChange={(e) => setTokenLimit(Number(e.target.value))}
-              className="w-full rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900"
-            />
-          </label>
-          <label>
-            <span className="mb-0.5 block text-[11px] text-stone-500">核验阶段保底（微元）</span>
-            <input
-              type="number"
-              min={0}
-              value={verifyFloorMicro}
-              onChange={(e) => setVerifyFloorMicro(Number(e.target.value))}
-              className="w-full rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900"
-            />
-          </label>
-          <label>
-            <span className="mb-0.5 block text-[11px] text-stone-500">综合阶段保底（微元）</span>
-            <input
-              type="number"
-              min={0}
-              value={synthesizeFloorMicro}
-              onChange={(e) => setSynthesizeFloorMicro(Number(e.target.value))}
-              className="w-full rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900"
-            />
-          </label>
-        </div>
-      </details>
 
       {formError && (
         <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-200">

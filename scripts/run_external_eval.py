@@ -1,5 +1,6 @@
 """Run the pinned dsh evaluation client with metered model access."""
 
+from repo_research.eval_facts import normalize
 import argparse
 from contextlib import ExitStack, contextmanager
 import json
@@ -364,7 +365,7 @@ def score_dsh_submission(text, gold, ledger, duration_ms):
     document = extract_dsh_json(text)
     if not isinstance(document, dict) or "claims" not in document:
         raise ValueError("dsh submission must contain the claims array")
-    assertions = {item.id: {value.strip().casefold() for value in item.assertions}
+    assertions = {item.id: {normalize(value) for value in item.assertions}
                   for item in gold.checkpoints}
     artifact = EvaluationArtifact(
         case_id=gold.case_id, claims=document["claims"], duration_ms=duration_ms,
@@ -374,8 +375,8 @@ def score_dsh_submission(text, gold, ledger, duration_ms):
     )
     # Apply the same statement-to-checkpoint rule as eval_run.normalize_report.
     artifact.claims = [
-        claim if claim.statement.strip().casefold() in assertions.get(claim.checkpoint, ())
-        else claim.model_copy(update={"checkpoint": None})
+        claim if normalize(claim.statement) in assertions.get(claim.checkpoint, ())
+        else claim.model_copy(update={"checkpoint": None, "rubric": claim.checkpoint})
         for claim in artifact.claims
     ]
     return {"artifact": artifact.model_dump(mode="json"), "score": score(gold, artifact)}

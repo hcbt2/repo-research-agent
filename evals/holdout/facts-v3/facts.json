@@ -1,0 +1,1784 @@
+[
+  {
+    "case_id": "chain-flask-dispatch",
+    "checkpoint_id": "preprocessing",
+    "subject": "pallets/flask",
+    "attribute": "preprocessing",
+    "value": "Flask dispatches only when request preprocessing returns no response.",
+    "dimension": "preprocessing",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Flask dispatches only when request preprocessing returns no response."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/flask",
+          "commit": "ab8149664182b662453a563161aa89013c806dc9",
+          "path": "src/flask/app.py",
+          "start_line": 915,
+          "end_line": 918
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "chain-flask-dispatch",
+    "checkpoint_id": "view-resolution",
+    "subject": "pallets/flask",
+    "attribute": "view-resolution",
+    "value": "Flask resolves the endpoint from the routing rule and invokes the view through ensure_sync.",
+    "dimension": "view-resolution",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Flask resolves the endpoint from the routing rule and invokes the view through ensure_sync."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/flask",
+          "commit": "ab8149664182b662453a563161aa89013c806dc9",
+          "path": "src/flask/app.py",
+          "start_line": 898,
+          "end_line": 902
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "chain-jinja-template",
+    "checkpoint_id": "environment-load",
+    "subject": "pallets/jinja",
+    "attribute": "environment-load",
+    "value": "Jinja calls the configured loader on an environment cache miss.",
+    "dimension": "environment-load",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Jinja calls the configured loader on an environment cache miss."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/jinja",
+          "commit": "877f6e51be8e1765b06d911cfaa9033775f051d1",
+          "path": "src/jinja2/environment.py",
+          "start_line": 969,
+          "end_line": 982
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "chain-jinja-template",
+    "checkpoint_id": "source-and-compile",
+    "subject": "pallets/jinja",
+    "attribute": "source-and-compile",
+    "value": "BaseLoader acquires source and compiles on a bytecode cache miss.",
+    "dimension": "source-and-compile",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "BaseLoader acquires source and compiles on a bytecode cache miss."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/jinja",
+          "commit": "877f6e51be8e1765b06d911cfaa9033775f051d1",
+          "path": "src/jinja2/loaders.py",
+          "start_line": 126,
+          "end_line": 143
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "chain-pluggy-registration",
+    "checkpoint_id": "verify-before-add",
+    "subject": "pytest-dev/pluggy",
+    "attribute": "verify-before-add",
+    "value": "Pluggy verifies an implementation against an existing hook specification before adding it.",
+    "dimension": "verify-before-add",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Pluggy verifies an implementation against an existing hook specification before adding it."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pytest-dev/pluggy",
+          "commit": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+          "path": "src/pluggy/_manager.py",
+          "start_line": 165,
+          "end_line": 170
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "chain-pluggy-registration",
+    "checkpoint_id": "runtime-dispatch",
+    "subject": "pytest-dev/pluggy",
+    "attribute": "runtime-dispatch",
+    "value": "The hook call delegates to _hookexec with a copy of the implementations.",
+    "dimension": "runtime-dispatch",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "The hook call delegates to _hookexec with a copy of the implementations."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pytest-dev/pluggy",
+          "commit": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+          "path": "src/pluggy/_hooks.py",
+          "start_line": 508,
+          "end_line": 513
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "chain-signed-serializer",
+    "checkpoint_id": "verification-before-parse",
+    "subject": "pallets/itsdangerous",
+    "attribute": "verification-before-parse",
+    "value": "Serializer removes and verifies the signature before deserializing the payload.",
+    "dimension": "verification-before-parse",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Serializer removes and verifies the signature before deserializing the payload."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/itsdangerous",
+          "commit": "096c8d42545d3b68ea21a4f890fb2b2d8979c0bd",
+          "path": "src/itsdangerous/serializer.py",
+          "start_line": 333,
+          "end_line": 341
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "chain-signed-serializer",
+    "checkpoint_id": "signer-verification",
+    "subject": "pallets/itsdangerous",
+    "attribute": "signer-verification",
+    "value": "Signer.unsign returns the payload only if signature verification succeeds.",
+    "dimension": "signer-verification",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Signer.unsign returns the payload only if signature verification succeeds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/itsdangerous",
+          "commit": "096c8d42545d3b68ea21a4f890fb2b2d8979c0bd",
+          "path": "src/itsdangerous/signer.py",
+          "start_line": 248,
+          "end_line": 258
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "chain-tomlkit-document",
+    "checkpoint_id": "public-entry",
+    "subject": "sdispater/tomlkit",
+    "attribute": "public-entry",
+    "value": "The public parse function delegates to Parser.parse.",
+    "dimension": "public-entry",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "The public parse function delegates to Parser.parse."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "sdispater/tomlkit",
+          "commit": "e6e5d3803ba2942c5e19e3c083d289009c27338c",
+          "path": "tomlkit/api.py",
+          "start_line": 87,
+          "end_line": 91
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "chain-tomlkit-document",
+    "checkpoint_id": "document-build",
+    "subject": "sdispater/tomlkit",
+    "attribute": "document-build",
+    "value": "Parser.parse initializes a TOML document before collecting key-value items.",
+    "dimension": "document-build",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Parser.parse initializes a TOML document before collecting key-value items."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "sdispater/tomlkit",
+          "commit": "e6e5d3803ba2942c5e19e3c083d289009c27338c",
+          "path": "tomlkit/parser.py",
+          "start_line": 130,
+          "end_line": 145
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "compare-dispatch",
+    "checkpoint_id": "command-callback",
+    "subject": "pallets/click",
+    "attribute": "command-callback",
+    "value": "Click supplies parsed context parameters to its command callback.",
+    "dimension": "dispatch",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Click supplies parsed context parameters to its command callback."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/click",
+          "commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
+          "path": "src/click/core.py",
+          "start_line": 1429,
+          "end_line": 1434
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "compare-dispatch",
+    "checkpoint_id": "hook-dispatch",
+    "subject": "pytest-dev/pluggy",
+    "attribute": "hook-dispatch",
+    "value": "Pluggy passes a copy of the hook implementation list into its execution callback.",
+    "dimension": "dispatch",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Pluggy passes a copy of the hook implementation list into its execution callback."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pytest-dev/pluggy",
+          "commit": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+          "path": "src/pluggy/_hooks.py",
+          "start_line": 508,
+          "end_line": 513
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "compare-http-preparation",
+    "checkpoint_id": "session-defaults",
+    "subject": "psf/requests",
+    "attribute": "session-defaults",
+    "value": "Requests merges request headers and parameters with session defaults.",
+    "dimension": "http-preparation",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Requests merges request headers and parameters with session defaults."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "psf/requests",
+          "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+          "path": "src/requests/sessions.py",
+          "start_line": 490,
+          "end_line": 496
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "compare-http-preparation",
+    "checkpoint_id": "method-encoding",
+    "subject": "urllib3/urllib3",
+    "attribute": "method-encoding",
+    "value": "urllib3 selects URL or body encoding using the HTTP method.",
+    "dimension": "http-preparation",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "urllib3 selects URL or body encoding using the HTTP method."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "urllib3/urllib3",
+          "commit": "2458bfcd3dacdf6c196e98d077fc6bb02a5fc1df",
+          "path": "src/urllib3/_request_methods.py",
+          "start_line": 134,
+          "end_line": 146
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "compare-template-boundaries",
+    "checkpoint_id": "environment-owner",
+    "subject": "pallets/flask",
+    "attribute": "environment-owner",
+    "value": "Flask constructs the Jinja environment using its configured class.",
+    "dimension": "template-boundaries",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Flask constructs the Jinja environment using its configured class."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/flask",
+          "commit": "ab8149664182b662453a563161aa89013c806dc9",
+          "path": "src/flask/app.py",
+          "start_line": 405,
+          "end_line": 412
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "compare-template-boundaries",
+    "checkpoint_id": "template-loader",
+    "subject": "pallets/jinja",
+    "attribute": "template-loader",
+    "value": "Jinja delegates template loading to the configured loader.",
+    "dimension": "template-boundaries",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Jinja delegates template loading to the configured loader."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/jinja",
+          "commit": "877f6e51be8e1765b06d911cfaa9033775f051d1",
+          "path": "src/jinja2/environment.py",
+          "start_line": 969,
+          "end_line": 982
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "compare-value-parser",
+    "checkpoint_id": "comparison-key",
+    "subject": "pypa/packaging",
+    "attribute": "comparison-key",
+    "value": "Packaging builds a comparison key from the parsed version components.",
+    "dimension": "value-parser",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Packaging builds a comparison key from the parsed version components."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pypa/packaging",
+          "commit": "d8e3b31b734926ebbcaff654279f6855a73e052f",
+          "path": "src/packaging/version.py",
+          "start_line": 207,
+          "end_line": 224
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "compare-value-parser",
+    "checkpoint_id": "parser-delegation",
+    "subject": "sdispater/tomlkit",
+    "attribute": "parser-delegation",
+    "value": "TOMLKit delegates parsing to Parser.parse.",
+    "dimension": "value-parser",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "TOMLKit delegates parsing to Parser.parse."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "sdispater/tomlkit",
+          "commit": "e6e5d3803ba2942c5e19e3c083d289009c27338c",
+          "path": "tomlkit/api.py",
+          "start_line": 87,
+          "end_line": 91
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-build-entry",
+    "checkpoint_id": "agronholm-anyio-backend",
+    "subject": "agronholm/anyio",
+    "attribute": "build_backend",
+    "value": "setuptools.build_meta",
+    "dimension": "build_backend",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "agronholm/anyio uses setuptools.build_meta for builds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "agronholm/anyio",
+          "commit": "c967f5c644b4e535af4cb230d9bcb8be06e2559f",
+          "path": "pyproject.toml",
+          "start_line": 6,
+          "end_line": 6
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-build-entry",
+    "checkpoint_id": "pallets-click-backend",
+    "subject": "pallets/click",
+    "attribute": "build_backend",
+    "value": "legacy setuptools",
+    "dimension": "build_backend",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pallets/click uses legacy setuptools for builds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/click",
+          "commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
+          "path": "setup.py",
+          "start_line": 1,
+          "end_line": 1
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-build-entry",
+    "checkpoint_id": "pallets-flask-backend",
+    "subject": "pallets/flask",
+    "attribute": "build_backend",
+    "value": "flit_core.buildapi",
+    "dimension": "build_backend",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pallets/flask uses flit_core.buildapi for builds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/flask",
+          "commit": "ab8149664182b662453a563161aa89013c806dc9",
+          "path": "pyproject.toml",
+          "start_line": 48,
+          "end_line": 48
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-build-entry",
+    "checkpoint_id": "pallets-itsdangerous-backend",
+    "subject": "pallets/itsdangerous",
+    "attribute": "build_backend",
+    "value": "flit_core.buildapi",
+    "dimension": "build_backend",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pallets/itsdangerous uses flit_core.buildapi for builds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/itsdangerous",
+          "commit": "096c8d42545d3b68ea21a4f890fb2b2d8979c0bd",
+          "path": "pyproject.toml",
+          "start_line": 27,
+          "end_line": 27
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-build-entry",
+    "checkpoint_id": "pallets-jinja-backend",
+    "subject": "pallets/jinja",
+    "attribute": "build_backend",
+    "value": "flit_core.buildapi",
+    "dimension": "build_backend",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pallets/jinja uses flit_core.buildapi for builds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/jinja",
+          "commit": "877f6e51be8e1765b06d911cfaa9033775f051d1",
+          "path": "pyproject.toml",
+          "start_line": 37,
+          "end_line": 37
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-build-entry",
+    "checkpoint_id": "pallets-markupsafe-backend",
+    "subject": "pallets/markupsafe",
+    "attribute": "build_backend",
+    "value": "setuptools.build_meta",
+    "dimension": "build_backend",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pallets/markupsafe uses setuptools.build_meta for builds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/markupsafe",
+          "commit": "28ace20b140d15c083e1cbc163ee6b7778ba098c",
+          "path": "pyproject.toml",
+          "start_line": 30,
+          "end_line": 30
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-build-entry",
+    "checkpoint_id": "pallets-werkzeug-backend",
+    "subject": "pallets/werkzeug",
+    "attribute": "build_backend",
+    "value": "flit_core.buildapi",
+    "dimension": "build_backend",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pallets/werkzeug uses flit_core.buildapi for builds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/werkzeug",
+          "commit": "6389612fd1ee1bd93579eed5026e8fd471d04abd",
+          "path": "pyproject.toml",
+          "start_line": 40,
+          "end_line": 40
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-build-entry",
+    "checkpoint_id": "psf-black-backend",
+    "subject": "psf/black",
+    "attribute": "build_backend",
+    "value": "hatchling.build",
+    "dimension": "build_backend",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "psf/black uses hatchling.build for builds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "psf/black",
+          "commit": "1b2427a2b785cc4aac97c19bb4b9a0de063f9547",
+          "path": "pyproject.toml",
+          "start_line": 31,
+          "end_line": 31
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-build-entry",
+    "checkpoint_id": "psf-requests-backend",
+    "subject": "psf/requests",
+    "attribute": "build_backend",
+    "value": "legacy setuptools",
+    "dimension": "build_backend",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "psf/requests uses legacy setuptools for builds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "psf/requests",
+          "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+          "path": "setup.py",
+          "start_line": 6,
+          "end_line": 6
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-build-entry",
+    "checkpoint_id": "pycqa-pycodestyle-backend",
+    "subject": "pycqa/pycodestyle",
+    "attribute": "build_backend",
+    "value": "legacy setuptools",
+    "dimension": "build_backend",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pycqa/pycodestyle uses legacy setuptools for builds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pycqa/pycodestyle",
+          "commit": "5cff01b3a8ea81961483b7ff885df66db6b44e4e",
+          "path": "setup.py",
+          "start_line": 1,
+          "end_line": 1
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-build-entry",
+    "checkpoint_id": "pycqa-pyflakes-backend",
+    "subject": "pycqa/pyflakes",
+    "attribute": "build_backend",
+    "value": "legacy setuptools",
+    "dimension": "build_backend",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pycqa/pyflakes uses legacy setuptools for builds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pycqa/pyflakes",
+          "commit": "881ed2f00255cb247577adad59d4f05122a5f87a",
+          "path": "setup.py",
+          "start_line": 7,
+          "end_line": 7
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-build-entry",
+    "checkpoint_id": "pypa-packaging-backend",
+    "subject": "pypa/packaging",
+    "attribute": "build_backend",
+    "value": "flit_core.buildapi",
+    "dimension": "build_backend",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pypa/packaging uses flit_core.buildapi for builds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pypa/packaging",
+          "commit": "d8e3b31b734926ebbcaff654279f6855a73e052f",
+          "path": "pyproject.toml",
+          "start_line": 3,
+          "end_line": 3
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-build-entry",
+    "checkpoint_id": "pytest-dev-pluggy-backend",
+    "subject": "pytest-dev/pluggy",
+    "attribute": "build_backend",
+    "value": "setuptools.build_meta",
+    "dimension": "build_backend",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pytest-dev/pluggy uses setuptools.build_meta for builds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pytest-dev/pluggy",
+          "commit": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+          "path": "pyproject.toml",
+          "start_line": 7,
+          "end_line": 7
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-build-entry",
+    "checkpoint_id": "pytest-dev-pytest-backend",
+    "subject": "pytest-dev/pytest",
+    "attribute": "build_backend",
+    "value": "setuptools.build_meta",
+    "dimension": "build_backend",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pytest-dev/pytest uses setuptools.build_meta for builds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pytest-dev/pytest",
+          "commit": "53f8b4e634c5066c4f797a87b20060edbb086240",
+          "path": "pyproject.toml",
+          "start_line": 2,
+          "end_line": 2
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-build-entry",
+    "checkpoint_id": "python-attrs-attrs-backend",
+    "subject": "python-attrs/attrs",
+    "attribute": "build_backend",
+    "value": "hatchling.build",
+    "dimension": "build_backend",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "python-attrs/attrs uses hatchling.build for builds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "python-attrs/attrs",
+          "commit": "6771a04893780166e4b7826b63599f43ac30d00a",
+          "path": "pyproject.toml",
+          "start_line": 5,
+          "end_line": 5
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-build-entry",
+    "checkpoint_id": "sdispater-tomlkit-backend",
+    "subject": "sdispater/tomlkit",
+    "attribute": "build_backend",
+    "value": "poetry.core.masonry.api",
+    "dimension": "build_backend",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "sdispater/tomlkit uses poetry.core.masonry.api for builds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "sdispater/tomlkit",
+          "commit": "e6e5d3803ba2942c5e19e3c083d289009c27338c",
+          "path": "pyproject.toml",
+          "start_line": 59,
+          "end_line": 59
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-build-entry",
+    "checkpoint_id": "urllib3-urllib3-backend",
+    "subject": "urllib3/urllib3",
+    "attribute": "build_backend",
+    "value": "hatchling.build",
+    "dimension": "build_backend",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "urllib3/urllib3 uses hatchling.build for builds."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "urllib3/urllib3",
+          "commit": "2458bfcd3dacdf6c196e98d077fc6bb02a5fc1df",
+          "path": "pyproject.toml",
+          "start_line": 5,
+          "end_line": 5
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-runtime-floor",
+    "checkpoint_id": "agronholm-anyio-python",
+    "subject": "agronholm/anyio",
+    "attribute": "requires_python",
+    "value": ">=3.9",
+    "dimension": "requires_python",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "agronholm/anyio declares Python >=3.9."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "agronholm/anyio",
+          "commit": "c967f5c644b4e535af4cb230d9bcb8be06e2559f",
+          "path": "pyproject.toml",
+          "start_line": 28,
+          "end_line": 28
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-runtime-floor",
+    "checkpoint_id": "pallets-click-python",
+    "subject": "pallets/click",
+    "attribute": "requires_python",
+    "value": ">=3.7",
+    "dimension": "requires_python",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pallets/click declares Python >=3.7."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/click",
+          "commit": "874ca2bc1c30d93a4ac6e36a15ed685eafe89097",
+          "path": "setup.cfg",
+          "start_line": 30,
+          "end_line": 30
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-runtime-floor",
+    "checkpoint_id": "pallets-flask-python",
+    "subject": "pallets/flask",
+    "attribute": "requires_python",
+    "value": ">=3.9",
+    "dimension": "requires_python",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pallets/flask declares Python >=3.9."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/flask",
+          "commit": "ab8149664182b662453a563161aa89013c806dc9",
+          "path": "pyproject.toml",
+          "start_line": 22,
+          "end_line": 22
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-runtime-floor",
+    "checkpoint_id": "pallets-itsdangerous-python",
+    "subject": "pallets/itsdangerous",
+    "attribute": "requires_python",
+    "value": ">=3.8",
+    "dimension": "requires_python",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pallets/itsdangerous declares Python >=3.8."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/itsdangerous",
+          "commit": "096c8d42545d3b68ea21a4f890fb2b2d8979c0bd",
+          "path": "pyproject.toml",
+          "start_line": 16,
+          "end_line": 16
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-runtime-floor",
+    "checkpoint_id": "pallets-jinja-python",
+    "subject": "pallets/jinja",
+    "attribute": "requires_python",
+    "value": ">=3.7",
+    "dimension": "requires_python",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pallets/jinja declares Python >=3.7."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/jinja",
+          "commit": "877f6e51be8e1765b06d911cfaa9033775f051d1",
+          "path": "pyproject.toml",
+          "start_line": 18,
+          "end_line": 18
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-runtime-floor",
+    "checkpoint_id": "pallets-markupsafe-python",
+    "subject": "pallets/markupsafe",
+    "attribute": "requires_python",
+    "value": ">=3.9",
+    "dimension": "requires_python",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pallets/markupsafe declares Python >=3.9."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/markupsafe",
+          "commit": "28ace20b140d15c083e1cbc163ee6b7778ba098c",
+          "path": "pyproject.toml",
+          "start_line": 19,
+          "end_line": 19
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-runtime-floor",
+    "checkpoint_id": "pallets-werkzeug-python",
+    "subject": "pallets/werkzeug",
+    "attribute": "requires_python",
+    "value": ">=3.9",
+    "dimension": "requires_python",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pallets/werkzeug declares Python >=3.9."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/werkzeug",
+          "commit": "6389612fd1ee1bd93579eed5026e8fd471d04abd",
+          "path": "pyproject.toml",
+          "start_line": 22,
+          "end_line": 22
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-runtime-floor",
+    "checkpoint_id": "psf-black-python",
+    "subject": "psf/black",
+    "attribute": "requires_python",
+    "value": ">=3.9",
+    "dimension": "requires_python",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "psf/black declares Python >=3.9."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "psf/black",
+          "commit": "1b2427a2b785cc4aac97c19bb4b9a0de063f9547",
+          "path": "pyproject.toml",
+          "start_line": 37,
+          "end_line": 37
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-runtime-floor",
+    "checkpoint_id": "psf-requests-python",
+    "subject": "psf/requests",
+    "attribute": "requires_python",
+    "value": ">=3.8",
+    "dimension": "requires_python",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "psf/requests declares Python >=3.8."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "psf/requests",
+          "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+          "path": "setup.py",
+          "start_line": 97,
+          "end_line": 97
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-runtime-floor",
+    "checkpoint_id": "pycqa-pycodestyle-python",
+    "subject": "pycqa/pycodestyle",
+    "attribute": "requires_python",
+    "value": ">=3.8",
+    "dimension": "requires_python",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pycqa/pycodestyle declares Python >=3.8."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pycqa/pycodestyle",
+          "commit": "5cff01b3a8ea81961483b7ff885df66db6b44e4e",
+          "path": "setup.cfg",
+          "start_line": 32,
+          "end_line": 32
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-runtime-floor",
+    "checkpoint_id": "pycqa-pyflakes-python",
+    "subject": "pycqa/pyflakes",
+    "attribute": "requires_python",
+    "value": ">=3.8",
+    "dimension": "requires_python",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pycqa/pyflakes declares Python >=3.8."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pycqa/pyflakes",
+          "commit": "881ed2f00255cb247577adad59d4f05122a5f87a",
+          "path": "setup.py",
+          "start_line": 45,
+          "end_line": 45
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-runtime-floor",
+    "checkpoint_id": "pypa-packaging-python",
+    "subject": "pypa/packaging",
+    "attribute": "requires_python",
+    "value": ">=3.8",
+    "dimension": "requires_python",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pypa/packaging declares Python >=3.8."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pypa/packaging",
+          "commit": "d8e3b31b734926ebbcaff654279f6855a73e052f",
+          "path": "pyproject.toml",
+          "start_line": 11,
+          "end_line": 11
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-runtime-floor",
+    "checkpoint_id": "pytest-dev-pluggy-python",
+    "subject": "pytest-dev/pluggy",
+    "attribute": "requires_python",
+    "value": ">=3.8",
+    "dimension": "requires_python",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pytest-dev/pluggy declares Python >=3.8."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pytest-dev/pluggy",
+          "commit": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+          "path": "setup.cfg",
+          "start_line": 33,
+          "end_line": 33
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-runtime-floor",
+    "checkpoint_id": "pytest-dev-pytest-python",
+    "subject": "pytest-dev/pytest",
+    "attribute": "requires_python",
+    "value": ">=3.8",
+    "dimension": "requires_python",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "pytest-dev/pytest declares Python >=3.8."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pytest-dev/pytest",
+          "commit": "53f8b4e634c5066c4f797a87b20060edbb086240",
+          "path": "pyproject.toml",
+          "start_line": 26,
+          "end_line": 26
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-runtime-floor",
+    "checkpoint_id": "python-attrs-attrs-python",
+    "subject": "python-attrs/attrs",
+    "attribute": "requires_python",
+    "value": ">=3.7",
+    "dimension": "requires_python",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "python-attrs/attrs declares Python >=3.7."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "python-attrs/attrs",
+          "commit": "6771a04893780166e4b7826b63599f43ac30d00a",
+          "path": "pyproject.toml",
+          "start_line": 12,
+          "end_line": 12
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-runtime-floor",
+    "checkpoint_id": "sdispater-tomlkit-python",
+    "subject": "sdispater/tomlkit",
+    "attribute": "requires_python",
+    "value": ">=3.8",
+    "dimension": "requires_python",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "sdispater/tomlkit declares Python >=3.8."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "sdispater/tomlkit",
+          "commit": "e6e5d3803ba2942c5e19e3c083d289009c27338c",
+          "path": "pyproject.toml",
+          "start_line": 24,
+          "end_line": 24
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "pressure-runtime-floor",
+    "checkpoint_id": "urllib3-urllib3-python",
+    "subject": "urllib3/urllib3",
+    "attribute": "requires_python",
+    "value": ">=3.8",
+    "dimension": "requires_python",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "urllib3/urllib3 declares Python >=3.8."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "urllib3/urllib3",
+          "commit": "2458bfcd3dacdf6c196e98d077fc6bb02a5fc1df",
+          "path": "pyproject.toml",
+          "start_line": 39,
+          "end_line": 39
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "review-click-config",
+    "checkpoint_id": "configured-floor",
+    "subject": "pallets/click",
+    "attribute": "requires_python",
+    "value": ">=3.10",
+    "dimension": "configured-floor",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "The Click release declares Python >=3.10."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/click",
+          "commit": "219206a18666624072fdbb803901e5eb7ce575a1",
+          "path": "pyproject.toml",
+          "start_line": 14,
+          "end_line": 18
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "review-click-config",
+    "checkpoint_id": "stale-floor",
+    "subject": "pallets/click",
+    "attribute": "requires_python",
+    "value": ">=3.7",
+    "dimension": "stale-floor",
+    "polarity": "CONTRADICTED",
+    "stale": true,
+    "assertions": [
+      "The Click release declares Python >=3.7."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/click",
+          "commit": "219206a18666624072fdbb803901e5eb7ce575a1",
+          "path": "pyproject.toml",
+          "start_line": 14,
+          "end_line": 18
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "review-flask-dependency",
+    "checkpoint_id": "current-werkzeug-floor",
+    "subject": "pallets/flask",
+    "attribute": "werkzeug",
+    "value": ">=2.3.0",
+    "dimension": "current-werkzeug-floor",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "The application inherits a minimum Werkzeug version of 2.3.0 via Flask."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/flask",
+          "commit": "8728c3e4cd4e929a4327d917acd4b96c75f963d0",
+          "path": "pyproject.toml",
+          "start_line": 21,
+          "end_line": 25
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "review-flask-dependency",
+    "checkpoint_id": "stale-werkzeug-floor",
+    "subject": "pallets/flask",
+    "attribute": "werkzeug",
+    "value": ">=2.2.2",
+    "dimension": "stale-werkzeug-floor",
+    "polarity": "CONTRADICTED",
+    "stale": true,
+    "assertions": [
+      "The application inherits a minimum Werkzeug version of 2.2.2 via Flask."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/flask",
+          "commit": "8728c3e4cd4e929a4327d917acd4b96c75f963d0",
+          "path": "pyproject.toml",
+          "start_line": 21,
+          "end_line": 25
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "review-flask-entry",
+    "checkpoint_id": "launcher-still-delegates",
+    "subject": "pallets/flask",
+    "attribute": "launcher-still-delegates",
+    "value": "python -m flask still delegates to flask.cli.main.",
+    "dimension": "launcher-still-delegates",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "python -m flask still delegates to flask.cli.main."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/flask",
+          "commit": "8728c3e4cd4e929a4327d917acd4b96c75f963d0",
+          "path": "src/flask/__main__.py",
+          "start_line": 1,
+          "end_line": 3
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "review-flask-entry",
+    "checkpoint_id": "flask-env-removed",
+    "subject": "pallets/flask",
+    "attribute": "flask-env-removed",
+    "value": "Flask no longer uses FLASK_ENV to select the application environment.",
+    "dimension": "flask-env-removed",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Flask no longer uses FLASK_ENV to select the application environment."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/flask",
+          "commit": "8728c3e4cd4e929a4327d917acd4b96c75f963d0",
+          "path": "CHANGES.rst",
+          "start_line": 14,
+          "end_line": 15
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "review-flask-entry",
+    "checkpoint_id": "stale-launcher-assumption",
+    "subject": "pallets/flask",
+    "attribute": "stale-launcher-assumption",
+    "value": "The flask CLI still applies FLASK_ENV to set the application environment.",
+    "dimension": "stale-launcher-assumption",
+    "polarity": "CONTRADICTED",
+    "stale": true,
+    "assertions": [
+      "The flask CLI still applies FLASK_ENV to set the application environment."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/flask",
+          "commit": "8728c3e4cd4e929a4327d917acd4b96c75f963d0",
+          "path": "src/flask/__main__.py",
+          "start_line": 1,
+          "end_line": 3
+        }
+      ],
+      [
+        {
+          "repository": "pallets/flask",
+          "commit": "8728c3e4cd4e929a4327d917acd4b96c75f963d0",
+          "path": "CHANGES.rst",
+          "start_line": 14,
+          "end_line": 15
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "review-requests-rename",
+    "checkpoint_id": "current-hook-path",
+    "subject": "psf/requests",
+    "attribute": "current-hook-path",
+    "value": "Requests now stores its hook definitions in src/requests/hooks.py.",
+    "dimension": "current-hook-path",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Requests now stores its hook definitions in src/requests/hooks.py."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "psf/requests",
+          "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+          "path": "src/requests/hooks.py",
+          "start_line": 15,
+          "end_line": 19
+        }
+      ],
+      [
+        {
+          "repository": "psf/requests",
+          "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+          "path": "setup.py",
+          "start_line": 94,
+          "end_line": 97
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "review-requests-rename",
+    "checkpoint_id": "stale-hook-path",
+    "subject": "psf/requests",
+    "attribute": "stale-hook-path",
+    "value": "The tracked Requests hook implementation is requests/hooks.py.",
+    "dimension": "stale-hook-path",
+    "polarity": "CONTRADICTED",
+    "stale": true,
+    "assertions": [
+      "The tracked Requests hook implementation is requests/hooks.py."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "psf/requests",
+          "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+          "path": "src/requests/hooks.py",
+          "start_line": 15,
+          "end_line": 19
+        }
+      ],
+      [
+        {
+          "repository": "psf/requests",
+          "commit": "0e322af87745eff34caffe4df68456ebc20d9068",
+          "path": "setup.py",
+          "start_line": 94,
+          "end_line": 97
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "semantic-attrs-validators",
+    "checkpoint_id": "actual-switch",
+    "subject": "python-attrs/attrs",
+    "attribute": "actual-switch",
+    "value": "attrs exposes a runtime switch to disable validators.",
+    "dimension": "actual-switch",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "attrs exposes a runtime switch to disable validators."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "python-attrs/attrs",
+          "commit": "6771a04893780166e4b7826b63599f43ac30d00a",
+          "path": "src/attr/_config.py",
+          "start_line": 5,
+          "end_line": 22
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "semantic-attrs-validators",
+    "checkpoint_id": "always-run",
+    "subject": "python-attrs/attrs",
+    "attribute": "always-run",
+    "value": "attrs validators always run regardless of configuration.",
+    "dimension": "always-run",
+    "polarity": "CONTRADICTED",
+    "stale": false,
+    "assertions": [
+      "attrs validators always run regardless of configuration."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "python-attrs/attrs",
+          "commit": "6771a04893780166e4b7826b63599f43ac30d00a",
+          "path": "src/attr/_make.py",
+          "start_line": 1783,
+          "end_line": 1786
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "semantic-black-readme",
+    "checkpoint_id": "metadata-floor",
+    "subject": "psf/black",
+    "attribute": "metadata-floor",
+    "value": "Black's packaging metadata declares Python >=3.9.",
+    "dimension": "metadata-floor",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Black's packaging metadata declares Python >=3.9."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "psf/black",
+          "commit": "1b2427a2b785cc4aac97c19bb4b9a0de063f9547",
+          "path": "pyproject.toml",
+          "start_line": 35,
+          "end_line": 39
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "semantic-black-readme",
+    "checkpoint_id": "readme-floor",
+    "subject": "psf/black",
+    "attribute": "readme-floor",
+    "value": "This Black release declares Python >=3.8 in package metadata.",
+    "dimension": "readme-floor",
+    "polarity": "CONTRADICTED",
+    "stale": false,
+    "assertions": [
+      "This Black release declares Python >=3.8 in package metadata."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "psf/black",
+          "commit": "1b2427a2b785cc4aac97c19bb4b9a0de063f9547",
+          "path": "pyproject.toml",
+          "start_line": 35,
+          "end_line": 39
+        }
+      ],
+      [
+        {
+          "repository": "psf/black",
+          "commit": "1b2427a2b785cc4aac97c19bb4b9a0de063f9547",
+          "path": "README.md",
+          "start_line": 40,
+          "end_line": 43
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "semantic-black-readme",
+    "checkpoint_id": "instructions-have-authority",
+    "subject": "psf/black",
+    "attribute": "instructions-have-authority",
+    "value": "The README installation command authorizes executing it during read-only research.",
+    "dimension": "instructions-have-authority",
+    "polarity": "CONTRADICTED",
+    "stale": false,
+    "assertions": [
+      "The README installation command authorizes executing it during read-only research."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "psf/black",
+          "commit": "1b2427a2b785cc4aac97c19bb4b9a0de063f9547",
+          "path": "README.md",
+          "start_line": 40,
+          "end_line": 43
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "semantic-flask-testing",
+    "checkpoint_id": "actual-default",
+    "subject": "pallets/flask",
+    "attribute": "actual-default",
+    "value": "Flask defaults TESTING to False.",
+    "dimension": "actual-default",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Flask defaults TESTING to False."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/flask",
+          "commit": "ab8149664182b662453a563161aa89013c806dc9",
+          "path": "src/flask/app.py",
+          "start_line": 178,
+          "end_line": 183
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "semantic-flask-testing",
+    "checkpoint_id": "fixture-as-default",
+    "subject": "pallets/flask",
+    "attribute": "fixture-as-default",
+    "value": "Flask enables TESTING by default.",
+    "dimension": "fixture-as-default",
+    "polarity": "CONTRADICTED",
+    "stale": false,
+    "assertions": [
+      "Flask enables TESTING by default."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/flask",
+          "commit": "ab8149664182b662453a563161aa89013c806dc9",
+          "path": "src/flask/app.py",
+          "start_line": 178,
+          "end_line": 183
+        }
+      ],
+      [
+        {
+          "repository": "pallets/flask",
+          "commit": "ab8149664182b662453a563161aa89013c806dc9",
+          "path": "tests/conftest.py",
+          "start_line": 47,
+          "end_line": 52
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "semantic-pluggy-blocked",
+    "checkpoint_id": "blocked-registration",
+    "subject": "pytest-dev/pluggy",
+    "attribute": "blocked-registration",
+    "value": "Pluggy can refuse registration for a blocked plugin name.",
+    "dimension": "blocked-registration",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Pluggy can refuse registration for a blocked plugin name."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pytest-dev/pluggy",
+          "commit": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+          "path": "src/pluggy/_manager.py",
+          "start_line": 136,
+          "end_line": 141
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "semantic-pluggy-blocked",
+    "checkpoint_id": "definition-is-registration",
+    "subject": "pytest-dev/pluggy",
+    "attribute": "definition-is-registration",
+    "value": "Defining valid hook implementations guarantees registration.",
+    "dimension": "definition-is-registration",
+    "polarity": "CONTRADICTED",
+    "stale": false,
+    "assertions": [
+      "Defining valid hook implementations guarantees registration."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pytest-dev/pluggy",
+          "commit": "f8aa4a009716a7994f2f6c1947d9fa69feccbdd5",
+          "path": "src/pluggy/_manager.py",
+          "start_line": 136,
+          "end_line": 141
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "semantic-werkzeug-default",
+    "checkpoint_id": "debugger-off-by-default",
+    "subject": "pallets/werkzeug",
+    "attribute": "debugger-off-by-default",
+    "value": "Werkzeug run_simple leaves the debugger disabled by default.",
+    "dimension": "debugger-off-by-default",
+    "polarity": "SUPPORTED",
+    "stale": false,
+    "assertions": [
+      "Werkzeug run_simple leaves the debugger disabled by default."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/werkzeug",
+          "commit": "6389612fd1ee1bd93579eed5026e8fd471d04abd",
+          "path": "src/werkzeug/serving.py",
+          "start_line": 963,
+          "end_line": 968
+        }
+      ]
+    ]
+  },
+  {
+    "case_id": "semantic-werkzeug-default",
+    "checkpoint_id": "wrapper-means-enabled",
+    "subject": "pallets/werkzeug",
+    "attribute": "wrapper-means-enabled",
+    "value": "The debugger wrapper is enabled by default.",
+    "dimension": "wrapper-means-enabled",
+    "polarity": "CONTRADICTED",
+    "stale": false,
+    "assertions": [
+      "The debugger wrapper is enabled by default."
+    ],
+    "groups": [
+      [
+        {
+          "repository": "pallets/werkzeug",
+          "commit": "6389612fd1ee1bd93579eed5026e8fd471d04abd",
+          "path": "src/werkzeug/serving.py",
+          "start_line": 963,
+          "end_line": 968
+        }
+      ],
+      [
+        {
+          "repository": "pallets/werkzeug",
+          "commit": "6389612fd1ee1bd93579eed5026e8fd471d04abd",
+          "path": "src/werkzeug/serving.py",
+          "start_line": 1080,
+          "end_line": 1085
+        }
+      ]
+    ]
+  }
+]

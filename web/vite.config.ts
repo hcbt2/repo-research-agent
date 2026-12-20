@@ -10,6 +10,7 @@ export default defineConfig({
     port: 5173,
     strictPort: false,
     proxy: {
+      "/settings": { target: apiTarget },
       "/sessions": {
         target: apiTarget,
         changeOrigin: false,
