@@ -60,7 +60,7 @@ def evaluate(facts, claims, labels=None):
             seen.add(identity)
             packet = dict(statement=part, citations=claim["citations"], rubric=rubric)
             token = digest([digest(claim), packet])
-            if claim.get("verdict"):
+            if not facts or claim.get("verdict"):
                 label = (labels or {}).get(token)
                 if label:
                     correct += label.get("correct") is True

@@ -2,22 +2,17 @@
 
 English | [简体中文](README.zh-CN.md)
 
-An evidence-grounded, budget-governed **multi-repository code research agent and local workbench**.
+Repo Research Agent compares pinned Git commits in a local React workbench. Approve the scope and plan, inspect the verified findings, and follow a citation back to the source lines and the request that produced it. The Python service reads bare snapshots without checking out or executing repository code.
 
-Repo Research Agent reads pinned Git commits from **checkout-free bare snapshots**, governs long research contexts across three layers, enforces server-minted line-range citations with two-stage verification, supports **incremental cross-commit revalidation**, and streams real-time approvals, matrix reports, evidence drawers, and metered cost telemetry to a local React workbench.
+## How v3 works
 
----
+- **Plan and finish.** A task ties one question to one snapshot. Different questions can share a comparison dimension. A DEEP worker can make one focused pass for missing answers. Required gaps yield a partial report.
+- **Check the claim.** The server re-reads the cited bytes. Static checks cover literal build backends, Python requirements and direct dependencies. Other claims go through a separate model review. An unchanged local claim needs a matching verification receipt for reuse.
+- **Inspect a run.** Select a claim or evidence link to see local events, revisions, and cost by phase and snapshot. The timeline reads paginated history alongside SSE. Follow-ups use a separate ledger.
+- **Control resources.** Server defaults are $0.25 and 400,000 tokens per run. The optional global cost cap applies to future runs. Automatic admission leaves room for closing calls. Explicit legacy floors remain available for replay. The default limits are four concurrent workers and ten model requests per second per run.
+- **Keep data local where possible.** Traces stay in SQLite. A configured model service receives prompts and selected repository excerpts. Only use repositories you are authorized to send to that provider.
 
-## Key Capabilities
-
-- **Safe, Checkout-Free Bare Git Engine**: Ingests remote or local repositories as bare Git snapshots pinned to exact commit SHAs, reading source ranges directly by commit/path/line without executing repository hooks or checking out working trees.
-- **Three-Layer Context Governance**: Combines bounded tool outputs, artifact offloading (`offload_only`), and checkpoint-based context resets (`offload_reset`) to keep token growth and cost under control.
-- **Tool-Minted Evidence & Two-Stage Verification**: Citations are minted on the server with exact commit SHA, file path, line range, and content hash; an independent verification pass re-reads source slices before sealing a run.
-- **Conservative Cross-Commit Revalidation**: Re-verifies prior claims against newer commits by re-checking changed evidence paths instead of re-researching entire repositories from scratch.
-- **Transparent Metering Proxy**: Local HTTP proxy (`meter-serve`) records per-request prompt/cached/output tokens, locked PriceBook micro-cost, and enforces pre-dispatch budget admission and overrun circuit-breaking.
-- **Local Web Workbench**: FastAPI + SSE backend paired with a React 19 / Vite / Tailwind CSS 4 UI for launching runs, approving plans, inspecting comparison matrices and source evidence, asking sealed follow-up questions, and tracking live cost/cache telemetry.
-
----
+See the [v3 experiment record](evals/holdout/V3.md) for frozen revisions, offline results and outstanding live evaluations.
 
 ## Quick Start
 
@@ -67,7 +62,7 @@ Open `http://127.0.0.1:8000` in your browser. On first launch, if `web/dist` is 
 
 ```powershell
 # Run a JSON research payload headlessly
-.\.venv\Scripts\python.exe -m repo_research run payload.json
+.\.venv\Scripts\python.exe -m repo_research run examples/dispatch.json
 
 # Ask a read-only follow-up question against a sealed run
 $runId = "your-run-id"
@@ -78,9 +73,11 @@ $runId = "your-run-id"
 .\.venv\Scripts\python.exe -m repo_research cache-check --proxy-url http://127.0.0.1:8001
 ```
 
----
+The [dispatch example](examples/dispatch.json) gives Click and Pluggy separate questions under one dimension. The CLI automatically approves both steps and can incur provider charges. Exit codes are 0 for DONE, 3 for PARTIAL and 1 for FAILED. The API accepts the same JSON via POST /sessions/{session_id}/runs. Use GET /runs/{run_id}/events?after=0&limit=250 to page through the trace.
 
-## Evaluation Highlights
+## Historical v2 results
+
+These figures describe earlier experiments. Strict line-range matches do not measure factual accuracy. The newer scorer treats the 20 previously examined cases as regression tests.
 
 All benchmarks were executed on `deepseek-flash` (`reasoning.effort = "none"`) with a locked PriceBook (`deepseek-flash-usd-peak-2026-12-07`) and frozen gold ranges. Full tables, methodology, and caveats are documented in [evals/holdout/RESULTS.md](evals/holdout/RESULTS.md).
 
@@ -101,7 +98,7 @@ All benchmarks were executed on `deepseek-flash` (`reasoning.effort = "none"`) w
 | **`incremental`** | **3/4** | **4/9 (44.4%)** | **0/4** | **18,454** | **85.66%** | **29.69s / 53.39s** |
 | `full_research` | 2/4 | 7/22 (31.8%) | 0/4 | 43,196 | 71.58% | 45.17s / 83.02s |
 
-Incremental revalidation cut metered cost by **57.3%**, reduced P50/P95 latency by **34–36%**, and prevented any stale claim release (`0/4`).
+Across four fixed cases, incremental runs cost **57.3%** less. The old scorer could miss reworded stale claims, so the observed 0/4 does not establish equal quality.
 
 ### 17-Repo Pressure Benchmark vs External Baseline (`dsh 0.2.2-rc.5`)
 
