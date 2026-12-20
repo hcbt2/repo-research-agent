@@ -7,7 +7,7 @@ import sqlite3
 import time
 from uuid import uuid4
 
-from . import tracing
+from . import tracing, planning
 from .contracts import Conflict, ContextOptions, PlanDraft, ResearchDraft, RunInput, SchedulingOptions, SpecifiedDraft
 from .snapshot_store import EXCLUDED_REASONS, Snapshot, SnapshotError, is_authoritative_path
 
@@ -606,7 +606,7 @@ class RunStore:
                 draft = {key: body[key] for key in schema.model_fields}
                 message_field = "spec_messages"
             else:
-                draft = body
+                draft = {k: v for k, v in body.items() if k != "budget"}
                 message_field = "plan_messages"
             messages = [*json.loads(self._run(db, run_id)[message_field]), message][-12:]
             packet = {"draft": draft, "messages": messages}
@@ -715,6 +715,8 @@ class RunStore:
                     ]
                 if messages is not None:
                     db.execute("UPDATE runs SET plan_messages = ? WHERE id = ?", (encode(messages), run_id))
+                if "tasks" in body:
+                    body.update(planning.compile_plan(body, version + 1))
                 updated = "PLAN_DRAFT_UPDATED"
             db.execute("UPDATE approvals SET superseded = 1 WHERE id = ?", (approval["id"],))
             self._event(db, run_id, "APPROVAL_SUPERSEDED", approval_id=approval["id"],
@@ -775,6 +777,7 @@ class RunStore:
     def set_plan(self, run_id, plan):
         with self.transaction() as db:
             self._transition(db, run_id, "SKIM", "WAIT_PLAN")
+            plan.update(planning.compile_plan(plan))
             self._approval(db, run_id, "ResearchPlan", plan)
 
     def begin_skim(self, run_id, spec, discovery, anchor, *, expected):
@@ -1042,6 +1045,11 @@ class RunStore:
                 {item["id"] if isinstance(item, dict) else item for item in json.loads(locked["body"])["rubric"]}
                 if locked is not None else set()
             )
+            bound = {**claim, "snapshot_id": worker_id}
+            if locked and not planning.bind(json.loads(locked["body"]), bound):
+                raise ValueError("rubric is not part of the approved plan")
+            if bound.get("task_id"):
+                claim = bound
             if claim["rubric"] not in allowed_rubrics:
                 raise ValueError("rubric is not part of the approved plan")
             evidence = []
@@ -1396,6 +1404,36 @@ class RunStore:
                 "SELECT id, body FROM evidence WHERE run_id = ?", (run_id,)
             )}
         return claims, evidence
+
+    def supplemented(self, run_id, task_id):
+        with self.transaction(write=False) as db:
+            return db.execute("""
+                SELECT 1 FROM events, json_each(events.body, '$.task_ids') AS t
+                WHERE events.run_id=? AND events.type='SUPPLEMENT_STARTED' AND t.value=?
+            """, (run_id, task_id)).fetchone() is not None
+
+    def begin_supplement(self, run_id, worker_id, generation, output, missing):
+        with self.transaction() as db:
+            self._fence(db, run_id, worker_id, generation, "RESEARCH")
+            if self._run(db, run_id)["control"] == "stop" or db.execute("""
+                SELECT 1 FROM events WHERE run_id=? AND type='SUPPLEMENT_STARTED'
+                AND json_extract(body, '$.worker_id')=?
+            """, (run_id, worker_id)).fetchone():
+                return False
+            history = json.loads(self._worker(db, run_id, worker_id)["research_history"])
+            known = [r[0] for r in db.execute(
+                "SELECT id FROM evidence WHERE run_id=? AND worker_id=?", (run_id, worker_id))]
+            prompt = {"role": "user", "content": encode({
+                "instruction": "Required questions remain unanswered. Search new scope or read new sources once.",
+                "missing": missing, "existing_evidence_ids": known[-30:],
+            })}
+            db.execute("UPDATE workers SET research_history=? WHERE run_id=? AND id=?",
+                       (encode(history + output + [prompt]), run_id, worker_id))
+            db.execute("UPDATE worker_context SET completed_turns=completed_turns+1 WHERE run_id=? AND worker_id=?",
+                       (run_id, worker_id))
+            self._event(db, run_id, "SUPPLEMENT_STARTED", worker_id=worker_id, generation=generation,
+                        task_ids=[t["task_id"] for t in missing], **tracing.correlation(run_id, worker_id))
+            return True
 
     def covered_rubrics(self, run_id):
         with self.transaction(write=False) as db:

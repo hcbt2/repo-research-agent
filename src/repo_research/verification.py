@@ -96,7 +96,7 @@ def mechanical_check(store, snapshots, result_by_id, claim, evidence, checked):
     return scoped, searches
 
 
-async def review_claim(model, claim, proof, peers, requirement, *, original=None):
+async def review_claim(model, claim, proof, peers, requirement, *, original=None, plan=None):
     fields = ("claim_id", "rubric", "statement", "scope")
     source, searches = proof
     peer_slice = peers[:8]
@@ -115,7 +115,9 @@ async def review_claim(model, claim, proof, peers, requirement, *, original=None
             "source establish compliance or violation, otherwise return UNKNOWN. "
             "Return evidence_ids supporting or refuting the claim. Check all links and conditions. "
             "Keep review_notes concise (1-3 sentences, under 1200 characters).",
-            {"hard_constraint": requirement, "repository_data": {
+            {"hard_constraint": requirement, "goal": (plan or {}).get("goal"),
+             "objective": next((t for t in (plan or {}).get("tasks", [])
+                                if t["task_id"] == claim.get("task_id")), None), "repository_data": {
                 "claim": {key: claim[key] for key in fields},
                 "evidence": review_evidence(source),
                 "searches": review_searches(searches[:10]),
@@ -177,10 +179,11 @@ async def verify(store, snapshots, model, plan, results, claims, evidence, repai
               and not proof[1] and claim.get("verification") == expected):
             claim.update(status="SUPPORTED", review_notes="Matching local verification receipt.")
         else:
-            review, notes = await review_claim(model, claim, proof, peers, requirement)
+            review, notes = await review_claim(model, claim, proof, peers, requirement, plan=plan)
             apply_review(claim, requirement, review, notes)
             if (review and review.status != "SUPPORTED" and claim["repair_count"] == 0
-                    and store.control(claim["run_id"]) != "stop"):
+                    and store.control(claim["run_id"]) != "stop"
+                    and not store.supplemented(claim["run_id"], claim.get("task_id"))):
                 await repair_claim(store, snapshots, model, plan, result_by_id, claim, proof, peers,
                                    requirement, checked, repair)
             claim["verification"] = fact_extractors.receipt(
@@ -218,5 +221,5 @@ async def repair_claim(store, snapshots, model, plan, result_by_id, claim, proof
         apply_review(claim, requirement, None, "Revised evidence failed mechanical verification.")
         return
     checked.update(revised_evidence)
-    review, notes = await review_claim(model, claim, proof, peers, requirement, original=initial_review)
+    review, notes = await review_claim(model, claim, proof, peers, requirement, original=initial_review, plan=plan)
     apply_review(claim, requirement, review, notes)

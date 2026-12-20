@@ -155,7 +155,7 @@ def test_discovery_filters_then_deduplicates_and_keeps_similar_repositories(data
         assert [item["commit_sha"] for item in plan["snapshots"]] == [commit, commit]
         assert plan["similarity_groups"][0]["repositories"] == resolved
         assert decide(client, waiting, "plan").status_code == 200
-        assert client.get(f"/runs/{run['run_id']}").json()["state"] == "DONE"
+        assert client.get(f"/runs/{run['run_id']}").json()["state"] == "PARTIAL"
 
 
 
@@ -360,7 +360,7 @@ def test_headless_discovery_modes_approve_both_subjects(data_dir, remote, mode):
                 stdin=io.StringIO(json.dumps(payload)), stdout=stdout)
     assert code == 0
     result = json.loads(stdout.getvalue())
-    assert result["state"] == "DONE"
+    assert result["state"] == "PARTIAL"
     assert result["matrix"][0]["snapshot"]["is_anchor"] is (mode == "anchor")
     assert result["budget"]["spent_micro"] == (6 if mode == "anchor" else 3)
     if mode == "anchor":

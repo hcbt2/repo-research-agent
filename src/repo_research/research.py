@@ -2,6 +2,7 @@ import asyncio
 
 from pydantic import ValidationError
 
+from . import planning, tracing
 from .context_governance import Artifacts, ContextGovernance, INLINE_BYTES, INLINE_LINES, page, raw_output
 from .contracts import REPOSITORY_DATA_POLICY, ClaimInput, ListInput, ReadInput, RetrieveInput, SearchInput
 from .model_client import BudgetExhausted, ModelError
@@ -33,7 +34,7 @@ CLAIM_PROMPT = {"role": "user", "content": "Finish research now. Submit any rema
                                         "findings using record_claim and the evidence already gathered."}
 
 COVERAGE_LABELS = {
-    "EVIDENCED": "已取证", "SKIM_ONLY": "仅速览",
+    "UNRESOLVED": "待补证", "EVIDENCED": "已取证", "SKIM_ONLY": "仅速览",
     "BUDGET_EXHAUSTED": "预算不足", "ACQUISITION_FAILED": "获取失败",
 }
 
@@ -148,8 +149,12 @@ class Research:
             self.store.transition(run_id, "RESEARCH", "VERIFY")
             phase = "VERIFY"
         claims, evidence = self.store.findings(run_id, phase=phase)
+        claims = [c for c in claims if planning.bind(plan, c)]
+        order = {t["task_id"]: i for i, t in enumerate(plan.get("tasks", []))}
+        claims.sort(key=lambda c: order.get(c.get("task_id"), 0))
         if phase == "VERIFY":
             verified = await verify(self.store, self.snapshots, self.model, plan, results, claims, evidence, self.repair)
+            planning.outcomes(plan, claims)
             self.store.save_verification(run_id, claims)
         else:
             verified = await asyncio.to_thread(reread_verified, self.snapshots, evidence)
@@ -157,7 +162,33 @@ class Research:
             if claim.get("status") == "SUPPORTED" and (
                     not claim.get("verification") or not set(claim["evidence_ids"]) <= verified.keys()):
                 claim.update(status="INSUFFICIENT", review_notes="Missing receipt or source on recovery.")
+        outcomes = planning.outcomes(plan, claims)
+        for item in results:
+            if item["coverage_status"] == "EVIDENCED" and not any(
+                c["snapshot_id"] == item["snapshot_id"] and c["status"] == "SUPPORTED" for c in claims
+            ):
+                item.update(coverage("UNRESOLVED"))
         report, synthesis_incomplete = await synthesize(self.model, run_id, plan, results, claims, verified)
+        report["tasks"] = outcomes
+        report["baseline_reviews"] = []
+        for item in results:
+            for lead in item.get("dirty_leads", []):
+                matches = [c for c in claims if c["snapshot_id"] == item["snapshot_id"]
+                           and c["rubric"] == lead["rubric"] and c["status"] == "SUPPORTED"
+                           and not c.get("inherited_from_claim_id")]
+                siblings = [l for l in item["dirty_leads"] if l["rubric"] == lead["rubric"]]
+                resolved = len(matches) == len(siblings) == 1
+                report["baseline_reviews"].append({
+                    "baseline_claim_id": lead["baseline_claim_id"],
+                    "status": "RECHECKED" if resolved else "UNRESOLVED",
+                    "claim_id": matches[0]["claim_id"] if resolved else None,
+                })
+        report["plan_version"] = plan.get("plan_version")
+        report["missing_comparisons"] = [group for group in plan.get("comparisons", [])
+            if group["required"] and not any(
+                v["status"] == "SUPPORTED" and v["rubric"] == group["dimension"]
+                and v["kind"] in {"COMPARISON", "ANCHOR_GAP"} for v in report["verdicts"]
+            )]
         report["claim_verification"] = [
             {key: claim[key] for key in ("claim_id", "snapshot_id", "rubric", "status", "repair_count",
                                         "verification", "review_trace", "review_notes", "initial_review", "constraint_status") if key in claim}
@@ -167,6 +198,11 @@ class Research:
                  if claim["status"] == "SUPPORTED" and "inherited_from_claim_id" not in claim}
         degraded = (
             synthesis_incomplete
+            or not any(c["status"] == "SUPPORTED" for c in claims)
+            or any(t["required"] and t["status"] != "SATISFIED" for t in outcomes)
+            or report["missing_comparisons"]
+            or any(r["status"] == "UNRESOLVED" for r in report["baseline_reviews"])
+            or any(a["unverified_constraints"] for a in report["candidate_screening"].values())
             or stop.is_set()
             or any((item["snapshot_id"], lead["rubric"]) not in fresh
                    for item in results for lead in item.get("dirty_leads", []))
@@ -191,6 +227,9 @@ class Research:
             "Finish when research is complete."
         )
         packet = {key: plan[key] for key in ("goal", "rubric", "hard_constraints")}
+        if "tasks" in plan:
+            packet["tasks"] = [t for t in plan["tasks"] if t["snapshot_id"] == snapshot.snapshot_id]
+            packet["rubric"] = [t["rubric"] for t in packet["tasks"]]
         dirty = result.get("dirty_leads", [])
         if dirty:
             instructions += (" Recheck dirty leads against the new commit. They are hypotheses. "
@@ -236,6 +275,9 @@ class Research:
             "Use record_claim once to submit the revised claim in the same rubric and scope."
         )
         packet = {key: plan[key] for key in ("goal", "rubric", "hard_constraints")}
+        if "tasks" in plan:
+            packet["tasks"] = [t for t in plan["tasks"] if t["snapshot_id"] == snapshot.snapshot_id]
+            packet["rubric"] = [t["rubric"] for t in packet["tasks"]]
         history = [
             {"role": "system", "content": instructions},
             {"role": "user", "content": encode({
@@ -345,6 +387,13 @@ class Research:
                     "output": raw_output(payload) if raw else encode(payload),
                 })
             done = final or not calls
+            if not calls and not final and completed + 1 < options.max_deep_turns:
+                required = [t for t in task.get("tasks", []) if t["required"]]
+                covered = self.store.covered_rubrics(run_id).get(worker_id, set())
+                missing = [t for t in required if t["rubric"] not in covered]
+                if missing and self.store.begin_supplement(run_id, worker_id, generation, output, missing):
+                    retained = []
+                    continue
             self.store.commit_turn(run_id, worker_id, "RESEARCH", output, tool_outputs,
                                    generation=generation, research_done=done)
             if done:

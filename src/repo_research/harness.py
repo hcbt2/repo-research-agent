@@ -6,8 +6,9 @@ from pathlib import PurePosixPath
 from .anchor import import_github_anchor, import_local_anchor
 from .contracts import (
     AnchorProfile, DRAFT_FIELDS, PlanDraft, REPOSITORY_DATA_POLICY, ResearchDraft, SkimOutput,
-    SpecUpdate, SpecifiedDraft,
+    SpecUpdate, SpecifiedDraft, ScopeProposal,
 )
+from .planning import compile_plan
 from .cross_commit import prepare_revision
 from .discovery import GitHubError
 from .model_client import BudgetExhausted, MAX_OUTPUT_TOKENS, ModelError, structured_output
@@ -338,7 +339,7 @@ class Harness:
         estimate = self.allocate_candidate_depth(
             snapshots, spec, run, explicit_depths, self.store.covered_rubrics(run_id),
         )
-        self.store.set_plan(run_id, {
+        plan = {
             **({key: discovery[key] for key in ("filtered", "deduplicated", "similarity_groups", "queries")}
                if discovery else {}),
             "snapshots": snapshots, "import_failures": failures, "rubric": spec["rubric"],
@@ -347,8 +348,30 @@ class Harness:
             "goal": spec["goal"], "hard_constraints": spec["hard_constraints"],
             **{key: spec[key] for key in ("synthesis_safe_token_limit", "semantic_review_rubrics") if key in spec},
             "budget": run["budget"],
+            "objectives": spec.get("objectives", []),
             **estimate,
-        })
+        }
+        if (not plan["objectives"] and len(snapshots) == 2 and len(spec["rubric"]) > 1
+                and not spec["hard_constraints"] and re.search(r"compare|对比|比较", spec["goal"], re.I)):
+            try:
+                proposal = await self.model.structured(
+                    run_id, "SKIM", "Map each approved question to applicable repositories. Use the same "
+                    "dimension for comparable questions. Preserve all required questions. " + REPOSITORY_DATA_POLICY,
+                    {"goal": spec["goal"], "rubric": spec["rubric"], "repository_data": [
+                        {"repository": s["repo_identity"], "summary": s.get("skim")} for s in snapshots
+                    ]}, "scope_proposal", ScopeProposal)
+                objectives = proposal.model_dump()["objectives"]
+                if ({o["repository"] for o in objectives} != {r["repo_identity"] for r in snapshots}
+                        or {o["rubric"] for o in objectives} != set(plan["rubric"])
+                        or not all(o["required"] for o in objectives)):
+                    raise ValueError("incomplete scope")
+                tentative = compile_plan({**plan, "objectives": objectives})
+                if not tentative["comparisons"]:
+                    raise ValueError("no shared dimension")
+                plan["objectives"] = objectives
+            except (ValueError, ModelError):
+                plan["information_gaps"].append("Confirm repository scope for each comparison question.")
+        self.store.set_plan(run_id, plan)
 
     @staticmethod
     def allocate_candidate_depth(snapshots, spec, run, explicit_depths, covered):

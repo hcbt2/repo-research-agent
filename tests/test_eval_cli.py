@@ -256,7 +256,7 @@ def test_internal_case_routes_real_harness_via_meter_and_scores_byte_evidence(da
                 stdout=out, stderr=err) == 0, err.getvalue()
     summary = json.loads(out.getvalue())
     assert {item["variant"] for item in summary["order"]} == {"raw_capped", "offload_only", "offload_reset"}
-    assert [value["total_micro"] for value in summary["report"]["variants"].values()] == [3, 3, 3]
+    assert [value["total_micro"] for value in summary["report"]["variants"].values()] == [6, 6, 6]
     assert (data_dir / "eval-artifacts" / "paired" / "report.json").is_file()
 
 

@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from . import tracing
+from . import tracing, planning
 from .contracts import Label, Payload, REPOSITORY_DATA_POLICY, SYNTHESIS_SAFE_TOKEN_LIMIT
 from .model_client import ModelError
 from .run_store import encode, new_id
@@ -48,14 +48,18 @@ class VerdictReview(Payload):
 def build_matrix(plan, results, claims):
     indexed = {}
     for claim in claims:
+        if not planning.bind(plan, claim):
+            continue
         indexed.setdefault((claim["snapshot_id"], claim["rubric"]), []).append(claim)
     matrix = []
     for snapshot in sorted(results, key=lambda item: not item.get("is_anchor")):
         cells = {}
-        for rubric in plan["rubric"]:
+        applicable = {t["rubric"]: t["dimension"] for t in plan.get("tasks", [])
+                      if t["snapshot_id"] == snapshot["snapshot_id"]}
+        for rubric in applicable if "tasks" in plan else plan["rubric"]:
             matched = indexed.get((snapshot["snapshot_id"], rubric), [])
             supported = [claim for claim in matched if claim["status"] == "SUPPORTED"]
-            cells[rubric] = {
+            cells[applicable.get(rubric, rubric)] = {
                 "status": "SUPPORTED" if supported else "INSUFFICIENT",
                 "claims": supported,
                 "unverified_claim_ids": [claim["claim_id"] for claim in matched if claim["status"] != "SUPPORTED"],
@@ -160,7 +164,8 @@ def bounded_rows(rows):
 
 
 def packet(plan, rows):
-    return {"goal": plan["goal"], "rubric": plan.get("structured_rubric", plan["rubric"]),
+    return {"goal": plan["goal"], "rubric": plan.get("structured_rubric", list(dict.fromkeys(
+                key for row in rows for key in row["cells"]))),
             "hard_constraints": plan["hard_constraints"], "repository_data": {"snapshots": rows,
             "import_failures": [{"status": "IMPORT_FAILED",
                                   "repo_identity": row.get("repo_identity", row.get("repository", {}).get("repo_identity")),
@@ -221,6 +226,8 @@ def comparison_templates(matrix, anchor):
     pairs = ((matrix[0], row) for row in matrix[1:]) if anchor else combinations(matrix, 2)
     for left, right in pairs:
         for rubric in left["cells"]:
+            if rubric not in right["cells"]:
+                continue
             sides = []
             for row in (left, right):
                 claims = row["cells"][rubric]["claims"]
@@ -250,13 +257,13 @@ def evidence_sides(run_id, proposal, snapshots, supported, evidence):
         for key in side["claim_ids"]:
             claim = supported.get(key)
             if (claim is None or claim["run_id"] != run_id or claim["snapshot_id"] != snapshot_id
-                    or claim["rubric"] != proposal["rubric"]):
+                    or claim.get("dimension", claim["rubric"]) != proposal["rubric"]):
                 complete = False
                 continue
             linked = {key for key in selected_ids.intersection(claim["evidence_ids"])
                       if key in evidence and evidence[key]["run_id"] == run_id
                       and evidence[key]["snapshot_id"] == snapshot_id}
-            if not linked:
+            if not linked or linked != set(claim["evidence_ids"]):
                 complete = False
                 continue
             claims.append(claim)
@@ -366,7 +373,7 @@ async def synthesize(model, run_id, plan, results, claims, evidence):
     }
     verdicts = []
     for proposal in proposals:
-        if proposal["rubric"] not in plan["rubric"]:
+        if proposal["rubric"] not in {k for row in matrix for k in row["cells"]}:
             continue
         verdict, review_incomplete = await gate(
             model, run_id, plan, proposal, snapshots, screening, supported, evidence, anchor,

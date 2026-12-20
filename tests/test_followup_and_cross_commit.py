@@ -154,7 +154,7 @@ def test_derived_plan_applies_conservative_reuse(data_dir, remote, changed_path,
         if reuse == "DIRTY_REVERIFY":
             assert not claims
             assert candidate["dirty_leads"][0]["baseline_claim_id"] == claim["claim_id"]
-            assert sent == ["skim", "claim_review", "deep"]
+            assert sent == ["skim", "claim_review", "deep", "deep"]
         else:
             cloned, = claims
             assert cloned["inherited_from_claim_id"] == claim["claim_id"]

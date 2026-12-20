@@ -193,11 +193,27 @@ class SchedulingOptions(Payload):
     max_repo_seconds: Annotated[float, Field(gt=0, le=3600)] = 120
 
 
+class Objective(Payload):
+    task_id: Label
+    repository: Label
+    rubric: Label
+    dimension: Label
+    objective: Label
+    required: bool = True
+    depends_on: list[Label] = Field(default_factory=list)
+    completion_criteria: list[Label] = Field(default_factory=lambda: ["Cite direct source evidence"], min_length=1)
+
+
+class ScopeProposal(Payload):
+    objectives: list[Objective] = Field(min_length=1, max_length=100)
+
+
 class Settings(Payload):
     budget_micro: Money | None = None
 
 
 class RunInput(ContextOptions, SchedulingOptions):
+    objectives: list[Objective] = Field(default_factory=list)
     mode: Mode | None = None
     baseline_run_id: Label | None = None
     background: bool = False
@@ -249,6 +265,15 @@ class RunInput(ContextOptions, SchedulingOptions):
                 raise ValueError("rubric entries must be unique")
             if self.anchor or self.queries or self.message is not None or self.candidate_depth:
                 raise ValueError("specified mode does not accept discovery or anchor fields")
+            if self.objectives:
+                from .planning import validate
+                scopes = [item.model_dump() for item in self.objectives]
+                if any(item.rubric not in self.rubric or
+                       sum(repo.repo_identity == item.repository for repo in self.repositories) != 1
+                       for item in self.objectives):
+                    raise ValueError("each objective requires a unique repository and approved rubric")
+                validate(scopes)
+                limits["objectives"] = scopes
             return {**limits, "mode": mode, "goal": self.goal, "rubric": self.rubric,
                     "hard_constraints": self.hard_constraints,
                     "repositories": [repo.model_dump(exclude_unset=True) for repo in self.repositories]}
@@ -321,6 +346,8 @@ class Conflict(Exception):
 
 
 class ClaimInput(Payload):
+    task_id: Label | None = None
+    fact: dict[str, Label] | None = None
     rubric: Label
     statement: Annotated[str, Field(min_length=1, max_length=2000)]
     scope: Literal["LOCAL", "CROSS_FILE", "GLOBAL", "NEGATIVE"] = "LOCAL"
