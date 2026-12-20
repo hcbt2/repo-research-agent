@@ -12,7 +12,11 @@ Repo Research Agent compares pinned Git commits in a local React workbench. Appr
 - **Control resources.** Server defaults are $0.25 and 400,000 tokens per run. The optional global cost cap applies to future runs. Automatic admission leaves room for closing calls. Explicit legacy floors remain available for replay. The default limits are four concurrent workers and ten model requests per second per run.
 - **Keep data local where possible.** Traces stay in SQLite. A configured model service receives prompts and selected repository excerpts. Only use repositories you are authorized to send to that provider.
 
-See the [v3 experiment record](evals/holdout/V3.md) for frozen revisions, offline results and outstanding live evaluations.
+### Live evaluation
+
+Across the first pass of 20 regression questions, the baseline covered **26/62** required facts with evidence and v3 covered **37/62**. Two 17-repository questions accounted for 10 of the 11 additional hits. Measured cost went from $0.402340 to $0.260734. Both versions fully completed only **1/20** questions and returned partial reports for all five new questions.
+
+These scores use anonymous model review and remain provisional pending human review. The study recorded 142 runs including repeats. See the [live results and limitations](evals/holdout/V3-LIVE.md), [per-run CSV](evals/holdout/v3-runs.csv) and [offline probes and protocol](evals/holdout/V3.md).
 
 ## Quick Start
 
