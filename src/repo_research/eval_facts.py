@@ -27,7 +27,11 @@ def match(atom, fact):
         "requires_python": r"(?:requires[-_])?python([<>=!~.,\d*]+)",
         "werkzeug": r"(?:flask (?:requires |depends on )?)?werkzeug([<>=!~.,\d*]+)",
     }
-    value = re.fullmatch(patterns[key], atom.removeprefix(fact["subject"] + " "))
+    text = atom.removeprefix(fact["subject"].casefold() + " ")
+    text = re.sub(r"^requires[-_]python\s*(?:is|=|:)\s*(?=[<>=!~])", "python", text)
+    text = re.sub(r"^python\s+(?:version\s+)?(?:requirement|constraint)\s*(?:is|:)\s*", "python", text)
+    text = re.sub(r"^build[-_]backend\s*=\s*", "build backend is ", text)
+    value = re.fullmatch(patterns[key], text.replace('"', "").replace("'", ""))
     if value:
         return value[1] == normalize(fact["value"])
     return None
@@ -38,7 +42,14 @@ def covers(citation, ref):
             and citation["start_line"] <= ref["start_line"] <= ref["end_line"] <= citation["end_line"])
 
 
-def evaluate(facts, claims, labels=None):
+def atoms(statement):
+    # Do not split dependency environment markers or decimal version numbers.
+    return re.split(r";(?!\s*(?:python_version|sys_platform|platform_|extra\b))\s*|"
+                    r"(?<=\.)\s+(?=[A-Z])|[。；]|\n+|\s+and\s+(?=(?:requires )?Python\s*[>=<])",
+                    statement)
+
+
+def evaluate(facts, claims, labels=None, *, artifact_digest=None):
     """Labels are keyed by the immutable digest of each anonymous submission."""
     positive = {f["checkpoint_id"] for f in facts if f["polarity"] == "SUPPORTED"}
     covered, errors, pending, seen = set(), set(), {}, set()
@@ -49,9 +60,7 @@ def evaluate(facts, claims, labels=None):
         if claim["status"] != "SUPPORTED":
             continue
         rubric = claim.get("rubric") or claim.get("checkpoint")
-        parts = re.split(r";\s*|(?<=\.)\s+(?=[A-Z])|。|\s+and\s+(?=(?:requires )?Python\s*[>=<])",
-                         claim["statement"])
-        for part in parts:
+        for part in atoms(claim["statement"]):
             atom = normalize(part)
             scope = claim.get("repository")
             identity = (scope, rubric, atom)
@@ -59,7 +68,7 @@ def evaluate(facts, claims, labels=None):
                 continue
             seen.add(identity)
             packet = dict(statement=part, citations=claim["citations"], rubric=rubric)
-            token = digest([digest(claim), packet])
+            token = digest([artifact_digest, digest(claim), packet])
             if not facts or claim.get("verdict"):
                 label = (labels or {}).get(token)
                 if label:
@@ -80,6 +89,10 @@ def evaluate(facts, claims, labels=None):
             candidates = [f for f in candidates if not scope or f["subject"] == scope]
             hits = [f for f in candidates if match(atom, f)]
             if label:
+                if label.get("checkpoint") is None:
+                    correct += label.get("correct") is True
+                    supported += label.get("supported") is True and bool(packet["citations"])
+                    continue
                 hits = [f for f in facts if f["checkpoint_id"] == label["checkpoint"]
                         and (not scope or f["subject"] == scope)]
             if len(hits) != 1:
@@ -116,7 +129,7 @@ def evaluate(facts, claims, labels=None):
                         stale[other["checkpoint_id"]] = "corrected"
     return dict(coverage=[len(covered), len(positive)], correctness=[correct, len(seen)],
                 support=[supported, len(seen)], stale=stale, adversarial=sorted(errors - stale.keys()),
-                pending=pending, facts_digest=digest(facts), scorer="v3",
+                covered_ids=sorted(covered), pending=pending, facts_digest=digest(facts), scorer="v3",
                 scorer_digest=sha256(Path(__file__).read_bytes()).hexdigest())
 
 
@@ -132,7 +145,7 @@ def submissions(record):
                      path=sources[k]["path"], start_line=sources[k]["start_line"],
                      end_line=sources[k]["end_line"]) for k in keys if k in sources]
 
-    claims = [dict(id=c["claim_id"], rubric=c["rubric"], statement=c["statement"], status=c["status"],
+    claims = [dict(id=c["claim_id"], supplemented=c.get("supplemented", False), rubric=c["rubric"], statement=c["statement"], status=c["status"],
                    repository=row["snapshot"]["repo_identity"], citations=citations(c["evidence_ids"]))
               for row in report["matrix"] for cell in row["cells"].values() for c in cell["claims"]]
     claims.extend(dict(id=v["verdict_id"], verdict=True, rubric=v["rubric"], statement=v["conclusion"],

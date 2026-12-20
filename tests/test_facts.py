@@ -61,3 +61,16 @@ def test_joint_evidence_and_anonymous_review():
     labels = {key: dict(checkpoint="x", correct=True, supported=True)}
     assert evaluate([fact], [claim], labels)["coverage"] == [1, 1]
     assert evaluate([fact], [dict(claim, id="new")], labels)["pending"]
+
+
+def test_marker_and_blind_review_identity():
+    from repo_research.eval_facts import atoms
+
+    assert len(atoms('pkg>=1; python_version < "3.11"')) == 1
+    assert len(atoms("Python >=3.11。另一条断言")) == 2
+    claim = dict(statement="Finding", citations=[], status="SUPPORTED")
+    key, = evaluate([], [claim], artifact_digest="first")["pending"]
+    labels = {key: dict(correct=True, supported=True)}
+    assert evaluate([], [claim], labels, artifact_digest="second")["pending"]
+    reviewed = evaluate([], [claim], labels, artifact_digest="first")
+    assert reviewed["support"] == [0, 1] and reviewed["correctness"] == [1, 1]
