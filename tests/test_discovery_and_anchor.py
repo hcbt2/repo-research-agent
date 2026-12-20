@@ -227,8 +227,10 @@ def test_benchmark_profiles_anchor_before_search_and_compares_against_it(data_di
         assert body["tool_choice"] == "none"
         packet = json.loads(body["input"][-1]["content"])
         if stage == "claim_review":
-            assert packet["hard_constraint"] == "Uses a supported runtime"
-            assert packet["repository_data"]["claim"]["rubric"] == "runtime"
+            if packet["repository_data"]["claim"]["rubric"] == "runtime":
+                assert packet["hard_constraint"] == "Uses a supported runtime"
+            else:
+                assert packet["hard_constraint"] is None
             return httpx.Response(200, text=completed([message_output({
                 "status": "SUPPORTED", "review_notes": "Confirmed runtime", "constraint_status": "MET",
             })]))
@@ -305,7 +307,7 @@ def test_benchmark_profiles_anchor_before_search_and_compares_against_it(data_di
         assert decide(client, waiting, "plan").status_code == 200
         done = client.get(path).json()
         report = done["report"]
-        assert done["budget"]["spent_micro"] == 15
+        assert done["budget"]["spent_micro"] == 21
         assert report["state"] == "DONE"
         assert report["matrix"][0]["snapshot"]["snapshot_id"] == baseline["snapshot_id"]
         assert report["matrix"][0]["snapshot"]["is_anchor"] is True

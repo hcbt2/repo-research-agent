@@ -10,13 +10,15 @@ from fastapi.testclient import TestClient
 
 from repo_research.app import create_app
 
-from test_app import completed, create_run, decide, skim_message, structured_message
+from test_app import review_response, completed, create_run, decide, skim_message, structured_message
 
 
 def model_response(request):
     body = json.loads(request.content)
     stage = body["text"]["format"]["name"]
     packet = json.loads(body["input"][-1]["content"])
+    if stage == "claim_review":
+        return review_response()
     output = {
         "synthesis": lambda: structured_message({"verdicts": []}, message_id="synthesis"),
         "skim": lambda: skim_message(packet["files"][0]["evidence_id"]),
@@ -43,13 +45,13 @@ def test_terminal_stream_replays_exactly_the_events_after_last_event_id(data_dir
             (f"id: {event['seq']}", f"event: {event['type']}", event) for event in events[2:]
         ]
         telemetry = client.get(f"{base}/telemetry").json()
-        # A single SKIM call costs ceil(0.2 + 1.6 + 0.9) = 3 micro.
-        assert telemetry["total_cost_micro"] == 3
+        # SKIM and VERIFY each cost ceil(0.2 + 1.6 + 0.9) = 3 micro.
+        assert telemetry["total_cost_micro"] == 6
         assert telemetry["tokens"] == {
-            "hit_tokens": 2, "miss_tokens": 8, "output_tokens": 3, "total_input_tokens": 10,
+            "hit_tokens": 4, "miss_tokens": 16, "output_tokens": 6, "total_input_tokens": 20,
         }
         assert telemetry["cache_hit_rate"] == 0.2
-        assert len(telemetry["attempts"]) == 1
+        assert len(telemetry["attempts"]) == 2
 
 
 def test_specified_spec_revisions_supersede_pending_approvals(client):

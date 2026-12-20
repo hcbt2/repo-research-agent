@@ -207,7 +207,7 @@ def test_deep_replays_paired_history_and_final_report_preserves_crlf(data_dir, r
         assert response.status_code == 200, response.text
         done = client.get(target).json()
         assert done["state"] == "DONE"
-        assert done["budget"]["spent_micro"] == 27
+        assert done["budget"]["spent_micro"] == 30
         assert decide(client, waiting, "plan").json() == response.json()
         assert decide(client, waiting, "other-plan").status_code == 409
         assert client.get(target).json() == done
@@ -377,8 +377,10 @@ def test_reservation_visible_before_request_and_preserves_phase_floors(data_dir,
             assert state["budget"]["spent_micro"] == 0
             output = skim_message(packet["files"][0]["evidence_id"])
         else:
+            if stage == "claim_review":
+                return review_response()
             assert stage == "synthesis"
-            assert state["budget"]["spent_micro"] == 3
+            assert state["budget"]["spent_micro"] == 6
             assert [item["coverage"] for item in packet["repository_data"]["snapshots"]] == [
                 "SKIMMED", "BUDGET_EXHAUSTED",
             ]
@@ -404,6 +406,13 @@ def test_reservation_visible_before_request_and_preserves_phase_floors(data_dir,
         assert decide(client, waiting, "plan").status_code == 200
         report = client.get(endpoint).json()
         assert report["state"] == "PARTIAL"
-        assert report["budget"]["spent_micro"] == 6
+        assert report["budget"]["spent_micro"] == 9
         assert report["budget"]["reserved_micro"] == 0
-        assert calls == 2
+        assert calls == 3
+
+
+def review_response():
+    import httpx
+    return httpx.Response(200, text=completed([structured_message(
+        {"status": "SUPPORTED", "review_notes": "Independent fixture review"}, message_id="review"
+    )]), headers={"content-type": "text/event-stream"})

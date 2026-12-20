@@ -440,6 +440,9 @@ class RunStore:
                     "evidence_ids": [mapped_sources[old] for old in claim["evidence_ids"]],
                     "search_ids": [mapped_searches[old] for old in claim.get("search_ids", [])],
                 }
+                body.pop("review_trace", None)
+                self._event(db, run_id, "CLAIM_RECORDED", snapshot_id=snapshot.snapshot_id, claim_id=key,
+                            evidence_ids=body["evidence_ids"], source_run_id=baseline_id, links=[claim["claim_id"]])
                 db.execute("INSERT INTO claims VALUES (?, ?, ?, ?)", (run_id, snapshot.snapshot_id, key, encode(body)))
             self._event(db, run_id, "SNAPSHOT_REVIEW_PLANNED", snapshot_id=snapshot.snapshot_id,
                         reuse_mode=result["reuse_mode"], inherited_claims=len(claims),
@@ -1110,6 +1113,8 @@ class RunStore:
         if not new_source and not set(claim["search_ids"]) - set(original.get("search_ids", [])):
             raise ValueError("repair requires new source evidence or search coverage")
         revised = {**original, **claim, "source": "DEEP", "repair_count": 1, "status": "INSUFFICIENT"}
+        for field in ("verification", "review_trace", "constraint_status", "review_notes"):
+            revised.pop(field, None)
         db.execute("UPDATE claims SET body = ? WHERE run_id = ? AND worker_id = ? AND id = ?",
                    (encode(revised), *key))
         RunStore._event(db, run_id, "REPAIR_FINISHED", claim_id=claim_id, revision=2, snapshot_id=worker_id,
@@ -1402,6 +1407,20 @@ class RunStore:
         for row in rows:
             covered.setdefault(row["worker_id"], set()).add(row["rubric"])
         return covered
+
+    def archive_review(self, run_id, claim):
+        with self.transaction() as db:
+            self._require(db, run_id, "VERIFY")
+            initial = {k: claim[k] for k in ("statement", "status", "review_notes", "evidence_ids", "review_trace")
+                       if k in claim}
+            changed = db.execute("""
+                UPDATE claims SET body=json_set(body, '$.initial_review', json(?))
+                WHERE run_id=? AND id=? AND json_extract(body, '$.initial_review') IS NULL
+            """, (encode(initial), run_id, claim["claim_id"]))
+            if changed.rowcount:
+                self._event(db, run_id, "CLAIM_REVIEWED", claim_id=claim["claim_id"], revision=1,
+                            status=claim["status"], snapshot_id=claim["snapshot_id"], method="semantic",
+                            evidence_ids=claim["evidence_ids"], **claim.get("review_trace", {}))
 
     def save_verification(self, run_id, claims):
         with self.transaction() as db:

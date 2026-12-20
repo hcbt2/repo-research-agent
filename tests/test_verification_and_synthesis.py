@@ -241,8 +241,8 @@ def test_large_matrix_filters_then_batches_and_applies_verdict_gates(data_dir, r
     assert [event["type"] for event in events if event["type"] in {"RESEARCH", "VERIFY", "SYNTHESIZE"}] == [
         "RESEARCH", "VERIFY", "SYNTHESIZE",
     ]
-    assert stages.count("claim_review") == 11
-    assert done["budget"]["spent_micro"] == 66
+    assert stages.count("claim_review") == 17
+    assert done["budget"]["spent_micro"] == 84
     assert done["budget"]["reserved_micro"] == 0
 
 def test_phase_floors_fund_review_and_synthesis_after_research_allowance_is_exhausted(data_dir, remote):

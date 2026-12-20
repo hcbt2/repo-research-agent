@@ -2,6 +2,7 @@ from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 import re
 
+from .fact_extractors import VERSION
 from .snapshot_store import Snapshot, SnapshotError, is_authoritative_path
 
 
@@ -73,8 +74,8 @@ def prepare_revision(store, snapshots, run_id, baseline_id, old_item, snapshot, 
     carried, dirty, verified = [], [], {}
     for claim in claims:
         sources = [evidence[key] for key in claim["evidence_ids"] if key in evidence]
-        eligible = claim["status"] == "SUPPORTED" and (
-            same or (claim["scope"] == "LOCAL" and not global_change and not claim.get("search_ids"))
+        eligible = claim.get("verification", {}).get("version") == VERSION and claim["status"] == "SUPPORTED" and (
+            same or (claim["scope"] == "LOCAL" and not global_change and not set(changed) & read_set and not claim.get("search_ids"))
         )
         if eligible and sources and len(sources) == len(claim["evidence_ids"]):
             try:

@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from .context_governance import utf8_prefix
-from . import tracing
+from . import tracing, fact_extractors
 from .contracts import Label, Payload, REPOSITORY_DATA_POLICY
 from .model_client import BudgetExhausted, ModelError
 from .run_store import is_complete_zero_hit
@@ -45,6 +45,7 @@ def review_searches(searches):
 
 class ClaimReview(Payload):
     status: Literal["SUPPORTED", "CONTRADICTED", "INSUFFICIENT"]
+    evidence_ids: list[Label] = Field(default_factory=list)
     review_notes: Annotated[str, Field(min_length=1, max_length=1200)]
     constraint_status: Literal["MET", "UNMET", "UNKNOWN"] = "UNKNOWN"
 
@@ -112,6 +113,7 @@ async def review_claim(model, claim, proof, peers, requirement, *, original=None
             "Only support a negative claim within the precise scope established by both types of proof. "
             "If a locked constraint is supplied, return MET or UNMET only if the verified claim and "
             "source establish compliance or violation, otherwise return UNKNOWN. "
+            "Return evidence_ids supporting or refuting the claim. Check all links and conditions. "
             "Keep review_notes concise (1-3 sentences, under 1200 characters).",
             {"hard_constraint": requirement, "repository_data": {
                 "claim": {key: claim[key] for key in fields},
@@ -128,6 +130,9 @@ async def review_claim(model, claim, proof, peers, requirement, *, original=None
             "claim_review", ClaimReview,
         )
         claim["review_trace"] = tracing.correlation(claim["run_id"])
+        if (set(review.evidence_ids) - set(claim["evidence_ids"])
+                or any(i.get("review_truncated") for i in review_evidence(source))):
+            return None, "Invalid evidence scope or truncated source."
         return review, review.review_notes
     except ModelError as exc:
         return None, str(exc)
@@ -141,6 +146,9 @@ async def verify(store, snapshots, model, plan, results, claims, evidence, repai
     groups = defaultdict(list)
     for claim in claims:
         claim.setdefault("repair_count", 0)
+        claim.pop("review_trace", None)
+        claim.pop("constraint_status", None)
+        claim["status"] = "INSUFFICIENT"
         proof = await asyncio.to_thread(
             mechanical_check, store, snapshots, result_by_id, claim, evidence, checked,
         )
@@ -153,20 +161,31 @@ async def verify(store, snapshots, model, plan, results, claims, evidence, repai
         proof = proofs.get(claim["claim_id"])
         if proof is None:
             continue
-        if claim.get("inherited_from_claim_id"):
-            continue
         peers = [(peer, peer_proof) for peer, peer_proof in groups[claim["snapshot_id"], claim["rubric"]]
                  if peer["claim_id"] != claim["claim_id"] and peer["statement"] != claim["statement"]]
         requirement = requirements.get(claim["rubric"])
-        if (requirement or claim["scope"] in {"NEGATIVE", "CROSS_FILE"} or peers or len(proof[0]) > 1
-                or claim["rubric"] in plan.get("semantic_review_rubrics", [])):
+        direct = None
+        if len(proof[0]) == 1 and claim["scope"] in {"LOCAL", "GLOBAL"}:
+            direct = await asyncio.to_thread(fact_extractors.check, snapshots, proof[0][0], claim["statement"])
+        forced = requirement or peers or claim["rubric"] in plan.get("semantic_review_rubrics", [])
+        expected = fact_extractors.receipt(claim, proof[0], plan, "semantic")
+        if direct is False or (direct is True and not forced):
+            claim.update(status="SUPPORTED" if direct else "CONTRADICTED",
+                         review_notes="FIELD_MATCH" if direct else "FIELD_MISMATCH",
+                         verification={**expected, "method": "declaration"})
+        elif (not forced and claim.get("inherited_from_claim_id") and claim["scope"] == "LOCAL"
+              and not proof[1] and claim.get("verification") == expected):
+            claim.update(status="SUPPORTED", review_notes="Matching local verification receipt.")
+        else:
             review, notes = await review_claim(model, claim, proof, peers, requirement)
             apply_review(claim, requirement, review, notes)
-            if review and review.status != "SUPPORTED" and claim["repair_count"] == 0:
+            if (review and review.status != "SUPPORTED" and claim["repair_count"] == 0
+                    and store.control(claim["run_id"]) != "stop"):
                 await repair_claim(store, snapshots, model, plan, result_by_id, claim, proof, peers,
                                    requirement, checked, repair)
-        else:
-            claim["status"] = "SUPPORTED"
+            claim["verification"] = fact_extractors.receipt(
+                claim, [checked[k] for k in claim["evidence_ids"] if checked.get(k)], plan, "semantic")
+        claim.setdefault("review_trace", {})["method"] = claim["verification"]["method"]
     return {key: value for key, value in checked.items() if value is not None}
 
 
@@ -178,6 +197,7 @@ def apply_review(claim, requirement, review, notes):
 
 async def repair_claim(store, snapshots, model, plan, result_by_id, claim, proof, peers, requirement, checked, repair):
     run_id = claim["run_id"]
+    store.archive_review(run_id, claim)
     try:
         started = await repair(run_id, result_by_id[claim["snapshot_id"]], plan, claim, proof)
     except (BudgetExhausted, SnapshotError):
@@ -190,6 +210,7 @@ async def repair_claim(store, snapshots, model, plan, result_by_id, claim, proof
     if revised.get("repair_count") != 1:
         return
     initial_review = {key: claim[key] for key in ("statement", "status", "review_notes")}
+    initial_review.update(evidence_ids=claim["evidence_ids"], review_trace=claim.pop("review_trace", {}))
     claim.update(revised, initial_review=initial_review)
     revised_evidence = {}
     proof = await asyncio.to_thread(mechanical_check, store, snapshots, result_by_id, claim, evidence, revised_evidence)

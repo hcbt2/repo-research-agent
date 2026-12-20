@@ -153,10 +153,14 @@ class Research:
             self.store.save_verification(run_id, claims)
         else:
             verified = await asyncio.to_thread(reread_verified, self.snapshots, evidence)
+        for claim in claims:
+            if claim.get("status") == "SUPPORTED" and (
+                    not claim.get("verification") or not set(claim["evidence_ids"]) <= verified.keys()):
+                claim.update(status="INSUFFICIENT", review_notes="Missing receipt or source on recovery.")
         report, synthesis_incomplete = await synthesize(self.model, run_id, plan, results, claims, verified)
         report["claim_verification"] = [
             {key: claim[key] for key in ("claim_id", "snapshot_id", "rubric", "status", "repair_count",
-                                        "review_notes", "initial_review", "constraint_status") if key in claim}
+                                        "verification", "review_trace", "review_notes", "initial_review", "constraint_status") if key in claim}
             for claim in claims
         ]
         fresh = {(claim["snapshot_id"], claim["rubric"]) for claim in claims
