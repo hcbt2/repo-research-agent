@@ -1,139 +1,158 @@
 # Repo Research Agent
 
-English | [简体中文](README.zh-CN.md)
+**Compare how repositories implement the same idea. Trace each finding to the exact lines of a Git commit.**
 
-Repo Research Agent compares pinned Git commits in a local React workbench. Approve the scope and plan, inspect the verified findings, and follow a citation back to the source lines and the request that produced it. The Python service reads bare snapshots without checking out or executing repository code.
+[![Offline checks](https://github.com/hcbt2/repo-research-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hcbt2/repo-research-agent/actions/workflows/ci.yml)
+[![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB)](pyproject.toml)
+[![MIT](https://img.shields.io/badge/License-MIT-26834A)](LICENSE)
 
-## How v3 works
+English · [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Architecture](#architecture) · [Evaluation](#evaluation) · [Development](#development)
 
-- **Plan and finish.** A task ties one question to one snapshot. Different questions can share a comparison dimension. A DEEP worker can make one focused pass for missing answers. Required gaps yield a partial report.
-- **Check the claim.** The server re-reads the cited bytes. Static checks cover literal build backends, Python requirements and direct dependencies. Other claims go through a separate model review. An unchanged local claim needs a matching verification receipt for reuse.
-- **Inspect a run.** Select a claim or evidence link to see local events, revisions, and cost by phase and snapshot. The timeline reads paginated history alongside SSE. Follow-ups use a separate ledger.
-- **Control resources.** Server defaults are $0.25 and 400,000 tokens per run. The optional global cost cap applies to future runs. Automatic admission leaves room for closing calls. Explicit legacy floors remain available for replay. The default limits are four concurrent workers and ten model requests per second per run.
-- **Keep data local where possible.** Traces stay in SQLite. A configured model service receives prompts and selected repository excerpts. Only use repositories you are authorized to send to that provider.
+Repo Research Agent is a local workbench and CLI for multi-repository code research. Choose repositories, discover candidates from an idea, or compare alternatives against a reference project. Review the research plan, open citations in a side-by-side report, and see which questions remain unanswered.
 
-### Live evaluation
+## A comparison you can run
 
-Across the first pass of 20 regression questions, the baseline covered **26/62** required facts with evidence and v3 covered **37/62**. Two 17-repository questions accounted for 10 of the 11 additional hits. Measured cost went from $0.402340 to $0.260734. Both versions fully completed only **1/20** questions and returned partial reports for all five new questions.
+**Where do the arguments passed to a callback come from?** Click dispatches commands and Pluggy dispatches hooks. The [example request](examples/dispatch.json) gives them different questions under one comparison dimension, `dispatch`.
 
-These scores use anonymous model review and remain provisional pending human review. The study recorded 142 runs including repeats. See the [live results and limitations](evals/holdout/V3-LIVE.md), [per-run CSV](evals/holdout/v3-runs.csv) and [offline probes and protocol](evals/holdout/V3.md).
+| Pinned repository | Question | Evidence required |
+| --- | --- | --- |
+| [Click · 874ca2b](https://github.com/pallets/click/tree/874ca2bc1c30d93a4ac6e36a15ed685eafe89097) | How does a command invoke its callback? | The call site and the source of its arguments |
+| [Pluggy · f8aa4a0](https://github.com/pytest-dev/pluggy/tree/f8aa4a009716a7994f2f6c1947d9fa69feccbdd5) | How does a hook forward parameters? | The execution callback and the arguments it receives |
 
-## Quick Start
+In the workbench, select a finding to inspect the source range and the request that produced it. If the agent finds a call site but cannot establish where its arguments came from, the report can still show the evidence it found. The missing requirement keeps the run `PARTIAL`.
 
-### Prerequisites
+## Quick start
 
-- **Python** `3.13` (`>=3.13,<3.14`)
-- **Git** (`2.x` with bare clone / `git show` / `git grep` support)
-- **Node.js** `24.x` and **pnpm** `10.x` (for building the React workbench)
+Use **Python 3.13**, **Git 2.x**, **Node.js 24** and **pnpm 10**. The CLI requires Python and Git only. For a live run, use a model endpoint that supports the Responses API.
 
-> **Platform Note**: The core research harness, CLI, FastAPI server, and React workbench are standard Python/Node applications. The sealed external evaluation scripts under `scripts/` (`Invoke-Eval.ps1`, Windows ACL snapshot locking, and DPAPI secret storage) are Windows-specific.
-
-### 1. Install Dependencies
-
-Run from the repository root:
-
-```powershell
-# Backend (Windows PowerShell)
-py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install ".[test]"
-
-# Frontend workbench
+```bash
+git clone https://github.com/hcbt2/repo-research-agent.git
+cd repo-research-agent
 pnpm --dir web install --frozen-lockfile
 ```
 
-On macOS / Linux, replace the Python venv activation/binary path with `.venv/bin/python`.
+Choose one shell. The prompt reads your key without putting it in shell history. For a CLI-only install, skip the pnpm and workbench commands.
 
-### 2. Configure Upstream Model
-
-Copy [.env.example](.env.example) as a reference and export the required environment variables in your shell before starting the app (the process reads environment variables directly):
+**Windows · PowerShell**
 
 ```powershell
-$env:API_KEY  = "your-api-key"
-$env:BASE_URL = "https://api.deepseek.com/v1"   # optional, defaults to DeepSeek Responses API
-$env:MODEL    = "deepseek-flash"                # optional
-# $env:GITHUB_TOKEN = "ghp_..."                 # optional, for idea-mode GitHub discovery
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install ".[test]"
+$env:API_KEY = [System.Net.NetworkCredential]::new("", (Read-Host "API_KEY" -AsSecureString)).Password
+python -m repo_research workbench
 ```
 
-### 3. Launch the Local Workbench
+**macOS / Linux · Bash**
 
-```powershell
-.\.venv\Scripts\python.exe -m repo_research workbench
+```bash
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install ".[test]"
+read -rs -p "API_KEY " API_KEY
+echo
+export API_KEY
+python -m repo_research workbench
 ```
 
-Open `http://127.0.0.1:8000` in your browser. On first launch, if `web/dist` is missing, the command automatically builds the frontend via `pnpm run build`. Press `Ctrl+C` to stop.
+Open [localhost:8000](http://127.0.0.1:8000). The first launch builds the frontend if `web/dist` is missing. Choose the specified-repositories mode (指定仓库横评), enter the repositories and question above, then review the scope and plan. Stop the server with `Ctrl+C`.
 
-### 4. Headless CLI & Metering Commands
+> [!IMPORTANT]
+> The backend reads Git snapshots without checking out or running the target code. Traces stay in local SQLite, but prompts and selected source excerpts go to your model provider. Use only code you have permission to share. Live calls may incur charges.
 
-```powershell
-# Run a JSON research payload headlessly
-.\.venv\Scripts\python.exe -m repo_research run examples/dispatch.json
+### Run the exact example from the CLI
 
-# Ask a read-only follow-up question against a sealed run
-$runId = "your-run-id"
-.\.venv\Scripts\python.exe -m repo_research followup $runId "Which build backend is used?"
+In the activated environment, run the following command from the project root. The CLI **automatically approves both the scope and plan**.
 
-# Start the transparent metering proxy and verify prefix-cache behavior
-.\.venv\Scripts\python.exe -m repo_research meter-serve --port 8001
-.\.venv\Scripts\python.exe -m repo_research cache-check --proxy-url http://127.0.0.1:8001
+```bash
+python -m repo_research run examples/dispatch.json
 ```
 
-The [dispatch example](examples/dispatch.json) gives Click and Pluggy separate questions under one dimension. The CLI automatically approves both steps and can incur provider charges. Exit codes are 0 for DONE, 3 for PARTIAL and 1 for FAILED. The API accepts the same JSON via POST /sessions/{session_id}/runs. Use GET /runs/{run_id}/events?after=0&limit=250 to page through the trace.
+Check the exit code in automation. `0` means `DONE`, `3` means `PARTIAL`, and `1` means `FAILED`. A read-only follow-up uses a separate usage ledger and leaves the original report intact.
 
-## Historical v2 results
+```bash
+python -m repo_research followup RUN_ID "Where are the callback arguments assembled?"
+```
 
-These figures describe earlier experiments. Strict line-range matches do not measure factual accuracy. The newer scorer treats the 20 previously examined cases as regression tests.
+Replace `RUN_ID` with the ID of a finalized run.
 
-All benchmarks were executed on `deepseek-flash` (`reasoning.effort = "none"`) with a locked PriceBook (`deepseek-flash-usd-peak-2026-12-07`) and frozen gold ranges. Full tables, methodology, and caveats are documented in [evals/holdout/RESULTS.md](evals/holdout/RESULTS.md).
+### Configuration and limits
 
-### 20-Case Internal Ablation (60 Runs, 0 Unknown Usage)
+Set environment variables before launching. [`.env.example`](.env.example) documents the names. Copying the file alone does not export them.
 
-| Variant | Sealed `DONE` | Strict Citation Validity | Metered Cost (micro) | Cache Hit Rate | P50 / P95 Latency |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `raw_capped` | 4/20 | 24/223 (10.8%) | 417,644 | 54.44% | 108.68s / 242.65s |
-| `offload_only` | 6/20 | 19/229 (8.3%) | 405,479 | 53.61% | 105.84s / 211.69s |
-| **`offload_reset`** | 4/20 | **24/195 (12.3%)** | **364,463** | **59.10%** | 106.14s / 264.72s |
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `API_KEY` | Model provider credential | Required for live calls |
+| `BASE_URL` | Responses API base URL | `https://api.deepseek.com/v1` |
+| `MODEL` | Model identifier | `deepseek-flash` |
+| `GITHUB_TOKEN` | Higher GitHub API rate limits during discovery | Optional |
 
-`offload_reset` achieved the lowest cost (**-12.7%** vs `raw_capped`), highest cache hit rate (**59.10%**), and highest strict citation validity (**12.3%**).
+The server defaults to **$0.25 and 400,000 tokens per run**, with up to **4 concurrent workers** and **10 model requests per second** per run. Changing the global cost cap affects future runs. The budget policy reserves capacity for final calls. Inspect phase and snapshot costs in the workbench.
 
-### Cross-Commit Revalidation (8 Runs, 0 Unknown Usage)
+## Architecture
 
-| Mode | Sealed `DONE` | Strict Citation Validity | Stale Claims Released | Metered Cost (micro) | Cache Hit Rate | P50 / P95 Latency |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **`incremental`** | **3/4** | **4/9 (44.4%)** | **0/4** | **18,454** | **85.66%** | **29.69s / 53.39s** |
-| `full_research` | 2/4 | 7/22 (31.8%) | 0/4 | 43,196 | 71.58% | 45.17s / 83.02s |
+```mermaid
+flowchart LR
+    A[Approve scope] --> B[Pin Git snapshots]
+    B --> C[Approve task plan]
+    C --> D[Read snapshots in parallel]
+    D --> E[Check citations and claims]
+    E --> F[Compare findings and gaps]
+    F --> G[Read-only follow-up]
+```
 
-Across four fixed cases, incremental runs cost **57.3%** less. The old scorer could miss reworded stale claims, so the observed 0/4 does not establish equal quality.
+| Design decision | How it works |
+| --- | --- |
+| [Pin the source](src/repo_research/snapshot_store.py) | Bare Git snapshots keep each citation tied to a commit even when a branch moves. |
+| [Track completion per task](src/repo_research/planning.py) | Each task binds a question to one snapshot, with dependencies and completion criteria. A deep worker can take one focused pass at missing answers. |
+| [Bound context and concurrency](src/repo_research/context_governance.py) | Large tool results can be stored outside the prompt and fetched by page. The [scheduler](src/repo_research/scheduler.py) uses a semaphore for active workers and a separate clock for request spacing. |
+| [Verify the claim](src/repo_research/verification.py) | The server rereads the cited bytes. Static extractors check literal declarations such as Python requirements, build backends and direct dependencies. Other claims receive a separate model review. |
+| [Recheck changes](src/repo_research/cross_commit.py) | Changed paths, dependencies and configuration guide reinspection. Reusing an unchanged local claim requires a matching verification receipt. |
+| [Replay the run](src/repo_research/tracing.py) | FastAPI streams events over SSE. The React workbench combines live events with paginated history so a reload preserves access to earlier steps. |
 
-### 17-Repo Pressure Benchmark vs External Baseline (`dsh 0.2.2-rc.5`)
+<details>
+<summary>HTTP endpoints and cache diagnostics</summary>
 
-On the 17-repo `pressure-build-entry` benchmark (see [evals/external/README.md](evals/external/README.md)):
+Submit the same JSON to `POST /sessions/{session_id}/runs`. Read events with `GET /runs/{run_id}/events?after=0&limit=250`.
 
-- **`dsh 0.2.2-rc.5`** (single-session parallel file reads): **9 requests**, **15,928 micro** (25.2% of `offload_reset`), **86.06%** cache hit rate, **26.03s**, **0/25** strict single-line gold citation validity (wide 1–49 line spans).
-- **Repo Research Agent (`offload_reset`)** (per-repo isolation + two-stage verification): **47 requests**, **63,241 micro**, **7.28%** cache hit rate, **264.72s**, **7/40 (17.5%)** strict single-line gold citation validity.
+To measure prefix caching, start the proxy in one terminal and run the probe in a second configured terminal. The probe makes billable model calls.
 
-This highlights the core architectural trade-off: single-session parallel scanning maximizes KV-cache reuse and speed on shallow breadth scans, whereas per-repo isolation with server-minted narrow slices and independent verification pays a latency/cost overhead in exchange for auditable, line-accurate citations.
+```bash
+python -m repo_research meter-serve --port 8001
+```
 
----
+```bash
+python -m repo_research cache-check --proxy-url http://127.0.0.1:8001
+```
 
-## Development & Testing
+</details>
 
-```powershell
-# Backend full regression suite
-.\.venv\Scripts\python.exe -m pytest -p no:cacheprovider -q
+## Evaluation
 
-# Frontend production build
+The first pass of the [paired study](evals/holdout/V3-LIVE.md) used the same 20 regression questions for each revision. Coverage counts required facts backed by evidence. Completion counts questions for which the agent met all required tasks.
+
+| Revision | Facts covered | Complete runs | Requests | Total cost (USD) |
+| --- | ---: | ---: | ---: | ---: |
+| [Baseline](https://github.com/hcbt2/repo-research-agent/commit/a1a7a3e) | 26/62 (41.9%) | 1/20 | 448 | $0.402340 |
+| [v3](https://github.com/hcbt2/repo-research-agent/commit/d12a395) | 37/62 (59.7%) | 1/20 | 340 | $0.260734 |
+
+**Coverage increased, but completion stayed at 1/20.** Two 17-repository questions accounted for 10 of the 11 additional facts. The other 18 questions went from 5/28 to 6/28. Both versions returned partial reports on all five new questions. The lower cost coincided with fewer delivered assertions. Anonymous model grading awaits human review.
+
+The full study includes 142 runs across four revisions and repeats. See the [protocol](evals/holdout/V3.md), [revision manifest](evals/holdout/v3-experiment.json) and [per-run CSV](evals/holdout/v3-runs.csv). The [v2 experiments](evals/holdout/RESULTS.md) and [external comparison](evals/external/README.md) use a different citation metric.
+
+## Development
+
+Run the [offline CI checks](.github/workflows/ci.yml) from the repository root after installing dependencies above. Browser tests use local Chrome. These tests do not require a model key.
+
+```bash
+npm ci --prefix evals/external --ignore-scripts --no-audit --no-fund
+python -m pytest -p no:cacheprovider -q
 pnpm --dir web run build
-
-# Browser end-to-end acceptance tests (requires local Chrome)
 pnpm --dir web run test:e2e
-
-# Development servers (separate terminals)
-$env:PYTHONPATH = "src"; .\.venv\Scripts\python.exe -m repo_research serve
-pnpm --dir web run dev
 ```
 
----
+For live editing, run `python -m repo_research serve` and `pnpm --dir web run dev` in separate terminals. Open [localhost:5173](http://127.0.0.1:5173). The sealed external evaluation scripts use Windows ACLs and DPAPI.
 
 ## License
 
-Released under the [MIT License](LICENSE).
+[MIT](LICENSE)
