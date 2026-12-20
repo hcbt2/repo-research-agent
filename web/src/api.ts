@@ -134,8 +134,8 @@ export async function fetchTelemetry(runId: string): Promise<TelemetryResponse> 
   return requestJson(`/runs/${encodeURIComponent(runId)}/telemetry`);
 }
 
-export async function fetchEvents(runId: string, after = 0): Promise<RunEvent[]> {
-  return requestJson(`/runs/${encodeURIComponent(runId)}/events?after=${after}`);
+export async function fetchEvents(runId: string, after = 0, limit = 300): Promise<RunEvent[]> {
+  return requestJson(`/runs/${encodeURIComponent(runId)}/events?after=${after}&limit=${limit}`);
 }
 
 export async function createFollowUp(

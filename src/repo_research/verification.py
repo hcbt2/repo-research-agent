@@ -9,6 +9,7 @@ from . import tracing, fact_extractors
 from .contracts import Label, Payload, REPOSITORY_DATA_POLICY
 from .model_client import BudgetExhausted, ModelError
 from .run_store import is_complete_zero_hit
+from .scheduler import Scheduler
 from .snapshot_store import SnapshotError, is_authoritative_path
 
 
@@ -121,7 +122,7 @@ async def review_claim(model, claim, proof, peers, requirement, *, original=None
                 "claim": {key: claim[key] for key in fields},
                 "evidence": review_evidence(source),
                 "searches": review_searches(searches[:10]),
-                **({"repair_of": original} if original else {}),
+                **({"repair_of": {k: v for k, v in original.items() if k != "review_trace"}} if original else {}),
                 "peers": [{"claim": {key: peer[key] for key in fields},
                            "evidence": review_evidence(
                                evidence, total_bytes=peer_item_bytes * max(1, len(evidence)),
@@ -133,6 +134,8 @@ async def review_claim(model, claim, proof, peers, requirement, *, original=None
         )
         claim["review_trace"] = tracing.correlation(claim["run_id"])
         if (set(review.evidence_ids) - set(claim["evidence_ids"])
+                or (review.status == "SUPPORTED" and "evidence_ids" in review.model_fields_set
+                    and set(review.evidence_ids) != set(claim["evidence_ids"]))
                 or any(i.get("review_truncated") for i in review_evidence(source))):
             return None, "Invalid evidence scope or truncated source."
         return review, review.review_notes
@@ -150,19 +153,21 @@ async def verify(store, snapshots, model, plan, results, claims, evidence, repai
         claim.setdefault("repair_count", 0)
         claim.pop("review_trace", None)
         claim.pop("constraint_status", None)
+        claim.pop("fact", None)
         claim["status"] = "INSUFFICIENT"
         proof = await asyncio.to_thread(
             mechanical_check, store, snapshots, result_by_id, claim, evidence, checked,
         )
         if proof is None:
+            claim.pop("verification", None)
             claim.update(status="INSUFFICIENT", review_notes="Mechanical evidence verification failed.")
             continue
         proofs[claim["claim_id"]] = proof
         groups[claim["snapshot_id"], claim["rubric"]].append((claim.copy(), proof))
-    for claim in claims:
+    async def check_one(claim):
         proof = proofs.get(claim["claim_id"])
         if proof is None:
-            continue
+            return
         peers = [(peer, peer_proof) for peer, peer_proof in groups[claim["snapshot_id"], claim["rubric"]]
                  if peer["claim_id"] != claim["claim_id"] and peer["statement"] != claim["statement"]]
         requirement = requirements.get(claim["rubric"])
@@ -189,6 +194,31 @@ async def verify(store, snapshots, model, plan, results, claims, evidence, repai
             claim["verification"] = fact_extractors.receipt(
                 claim, [checked[k] for k in claim["evidence_ids"] if checked.get(k)], plan, "semantic")
         claim.setdefault("review_trace", {})["method"] = claim["verification"]["method"]
+
+    if claims:
+        run_id = claims[0]["run_id"]
+        scheduler = Scheduler(store, run_id, "VERIFY", store.scheduling(run_id).max_concurrency)
+        batches = defaultdict(list)
+        for claim in claims:
+            batches[claim["snapshot_id"], claim["rubric"]].append(claim)
+
+        async def check_batch(batch):
+            ids = list(dict.fromkeys(c["task_id"] for c in batch if c.get("task_id")))
+            async with scheduler.work(batch[0]["snapshot_id"], ids, plan.get("plan_version")):
+                for claim in batch:
+                    await check_one(claim)
+                    if claim.get("initial_review") and claim["status"] == "SUPPORTED":
+                        group = groups[claim["snapshot_id"], claim["rubric"]]
+                        group[:] = [(c, p) for c, p in group if c["claim_id"] != claim["claim_id"]]
+                        group.append((claim.copy(), ([checked[k] for k in claim["evidence_ids"]], [])))
+                if len(batch) > 1 and any(c.get("initial_review") for c in batch):
+                    for claim in batch:
+                        if claim["status"] == "SUPPORTED" and not claim.get("initial_review"):
+                            await check_one(claim)
+
+        async with asyncio.TaskGroup() as group:
+            for batch in batches.values():
+                group.create_task(check_batch(batch))
     return {key: value for key, value in checked.items() if value is not None}
 
 

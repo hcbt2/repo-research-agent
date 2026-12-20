@@ -13,6 +13,7 @@ async function approve(page: Page, subject: "ResearchSpec" | "ResearchPlan") {
 }
 
 async function sealSpecified(page: Page) {
+  await expect(page.getByTestId("budget-micro-input")).toHaveCount(0);
   await page.getByTestId("repo-ref-0").fill("v1");
   await page.getByTestId("repo-depth-1").selectOption("SKIM");
   await page.getByTestId("launch-submit-btn").click();
@@ -28,7 +29,7 @@ test("telemetry projects budgets, observed cache, attempts, offloads, resets and
     postData: {
       ...route.request().postDataJSON(),
       soft_token_limit: 2200,
-      hard_token_limit: 4000,
+      hard_token_limit: 4800, // Include the approved objectives in the tool context.
       max_deep_turns: 30,
     },
   }), { times: 1 });
@@ -58,6 +59,12 @@ test("sealed follow-up opens evidence and a new ref goes directly to an incremen
   await page.locator("[data-testid^=followup-evidence-pill-]").first().click();
   await expect(page.getByTestId("evidence-drawer").getByTestId("evidence-blob-oid")).toBeVisible();
   await page.getByTestId("close-evidence-drawer").click();
+  await page.getByTestId("claim-trace").first().click();
+  const trace = page.getByTestId("trace-history");
+  await expect(trace).toContainText("CLAIM_REVIEWED");
+  await trace.getByRole("checkbox").check();
+  await expect(trace.getByRole("checkbox")).toBeChecked();
+  await page.getByTestId("tab-btn-report").click();
   const after = await (await page.request.get(`/runs/${runId}`)).json();
   expect(after.budget).toEqual(before.budget);
   expect(after.report).toEqual(before.report);

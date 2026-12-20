@@ -15,14 +15,14 @@ from repo_research.contracts import Decision, RunInput
 from repo_research.model_client import ModelClient
 from repo_research.run_store import RunStore, StaleGeneration, encode
 from repo_research.snapshot_store import SnapshotStore
-from test_app import completed, create_run, decide, skim_message, structured_message
+from test_app import review_response, completed, create_run, decide, skim_message, structured_message
 from test_search_proof import call, finish, tool_results
 
 
 def store_run(store, mode="SPECIFIED"):
     session = store.create_session(mode)
     inputs = {
-        "budget_micro": 1000, "token_limit": 10_000,
+        "budget_micro": 1000, "token_limit": 10_000, "verify_floor_micro": 0, "synthesize_floor_micro": 0,
         "price_book": {"version": "test", "p_hit": 100_000, "p_miss": 200_000, "p_out": 300_000},
     }
     if mode == "SPECIFIED":
@@ -136,7 +136,7 @@ def test_discovery_recovery_preserves_finished_anchor_without_github_metadata(da
         "goal": "Compare queues", "queries": ["queue"],
         "rubric": [{"id": "architecture", "kind": "COMPARISON"}],
         "anchor": {"source_kind": "GITHUB", "repo_identity": "example/anchor"},
-        "budget_micro": 1000, "token_limit": 10_000,
+        "budget_micro": 1000, "token_limit": 10_000, "verify_floor_micro": 0, "synthesize_floor_micro": 0,
     }))
     accept(store, run)
     run_id = run["run_id"]
@@ -277,8 +277,8 @@ def test_killed_service_resumes_checkpoint_and_settles_only_once(data_dir, remot
     run, events = resumed["run"], resumed["events"]
     assert run["state"] == "DONE"
     assert resumed["requests"] == ["example/second"]
-    # Ten completed calls cost 9 each (including synthesis + verdict review), plus 1 for the interrupted stream.
-    assert run["budget"]["spent_micro"] == 91
+    # Twelve completed calls cost 9 each (including synthesis + verdict review), plus 1 for the interrupted stream.
+    assert run["budget"]["spent_micro"] == 109
     assert run["budget"]["reserved_micro"] == run["budget"]["reserved_tokens"] == 0
     first, second = [row["snapshot"]["snapshot_id"] for row in run["report"]["matrix"]]
     first_claim, = run["report"]["matrix"][0]["cells"]["architecture"]["claims"]
@@ -305,6 +305,8 @@ def test_storage_quota_evicts_idle_lru_and_keeps_evidence(data_dir, remote):
         if body.get("tools"):
             output = finish()
         else:
+            if body["text"]["format"]["name"] == "claim_review":
+                return review_response()
             packet = json.loads(body["input"][-1]["content"])
             output = [skim_message(packet["files"][0]["evidence_id"])]
         return httpx.Response(200, text=completed(output))

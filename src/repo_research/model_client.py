@@ -1,14 +1,12 @@
+import asyncio
 import json
-from contextvars import ContextVar
 
 import httpx
-
-from . import tracing
-from .run_store import ReservationBusy
-import asyncio
 from pydantic import ValidationError
 
-from .run_store import encode, new_id
+from . import tracing
+from .run_store import ReservationBusy, encode, new_id
+from .scheduler import RequestRate
 
 
 MAX_OUTPUT_TOKENS = 1024
@@ -138,7 +136,7 @@ class ModelClient:
         self.store = store
         self.model = model
         self.reasoning_effort = reasoning_effort
-        self.research_rate = ContextVar("research_rate", default=None)
+        self.rates = {}
 
     async def structured(self, run_id, phase, instructions, packet, name, schema):
         content = encode(packet)
@@ -186,13 +184,15 @@ class ModelClient:
         request_body = encode(payload).encode("utf-8")
         input_estimate = (len(request_body) + 1) // 2
         max_output = payload["max_output_tokens"]
-        rate = self.research_rate.get()
-        if rate is not None:
-            await rate.acquire()
+        if ledger is self.store:
+            if run_id not in self.rates:
+                self.rates[run_id] = RequestRate(self.store.scheduling(run_id).max_requests_per_second)
         tracing.request.set(None)
         tracing.purpose.set({"purpose": (options.get("text_format") or {}).get("name", "tools"),
                              "model": self.model})
         while True:
+            if ledger is self.store:
+                await self.rates[run_id].acquire()
             try:
                 attempt = ledger.reserve(run_id, worker_id, input_estimate, max_output, generation=generation)
                 break

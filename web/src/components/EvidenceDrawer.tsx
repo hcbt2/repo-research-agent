@@ -2,15 +2,17 @@ import { Check, Copy, Expand, FileCode2, Minimize2, ShieldAlert, X } from "lucid
 import { useEffect, useState } from "react";
 import { fetchEvidenceContext } from "../api";
 import { shortEvidenceTag } from "../format";
-import type { EvidenceContextResponse } from "../types";
+import type { ClaimRecord, EvidenceContextResponse } from "../types";
 
 interface EvidenceDrawerProps {
   runId: string;
+  claims: ClaimRecord[];
+  onTrace: (id: string) => void;
   evidenceId: string | null;
   onClose: () => void;
 }
 
-export function EvidenceDrawer({ runId, evidenceId, onClose }: EvidenceDrawerProps) {
+export function EvidenceDrawer({ claims, onTrace, runId, evidenceId, onClose }: EvidenceDrawerProps) {
   const [beforeCount, setBeforeCount] = useState(0);
   const [afterCount, setAfterCount] = useState(0);
   const [data, setData] = useState<EvidenceContextResponse | null>(null);
@@ -104,7 +106,12 @@ export function EvidenceDrawer({ runId, evidenceId, onClose }: EvidenceDrawerPro
         data-testid="evidence-drawer"
         className="flex h-full w-full max-w-2xl flex-col border-l border-stone-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
       >
-        {/* Header */}
+        <div className="flex flex-wrap gap-2 px-5 pt-4 text-xs">
+          {claims.filter(c => c.evidence_ids.includes(evidenceId)).map(c =>
+            <span key={c.claim_id}>{c.verification?.method ?? "历史核验记录不完整"} {c.verification?.version}
+              {c.inherited_from_claim_id && " · 继承后复查"}</span>)}
+          <button className="text-teal-700 underline" onClick={() => onTrace(evidenceId)}>查看执行轨迹</button>
+        </div>
         <div className="flex items-start justify-between gap-3 border-b border-stone-200 px-5 py-4 dark:border-zinc-800">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">

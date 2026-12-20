@@ -3,6 +3,9 @@ import logging
 import re
 from pathlib import PurePosixPath
 
+import json
+
+from . import fact_extractors
 from .anchor import import_github_anchor, import_local_anchor
 from .contracts import (
     AnchorProfile, DRAFT_FIELDS, PlanDraft, REPOSITORY_DATA_POLICY, ResearchDraft, SkimOutput,
@@ -11,9 +14,10 @@ from .contracts import (
 from .planning import compile_plan
 from .cross_commit import prepare_revision
 from .discovery import GitHubError
-from .model_client import BudgetExhausted, MAX_OUTPUT_TOKENS, ModelError, structured_output
+from .model_client import BudgetExhausted, ModelError, structured_output
 from .research import Research
-from .run_store import StaleGeneration, charge, encode
+from .scheduler import Scheduler
+from .run_store import StaleGeneration, encode
 from .snapshot_store import MANIFESTS, Snapshot, SnapshotError
 
 
@@ -186,6 +190,8 @@ class Harness:
             except (StaleGeneration, asyncio.CancelledError):
                 pass
             finally:
+                if self.store.get(run_id)["state"] in {"DONE", "PARTIAL", "FAILED"}:
+                    self.model.rates.pop(run_id, None)
                 if self.jobs.get(run_id) is asyncio.current_task():
                     self.jobs.pop(run_id)
                     self.stop_signals.pop(run_id)
@@ -210,6 +216,7 @@ class Harness:
                 self.stop_signals[run_id].set()
             else:
                 task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
         return view
 
     async def close(self):
@@ -305,36 +312,43 @@ class Harness:
         snapshots = [anchor] if anchor else []
         seen = {anchor["snapshot_id"]} if anchor else set()
         explicit_depths = {}
-        for repo in spec["repositories"]:
-            try:
-                identity = repo["repo_identity"]
-                source = encode({"repo_identity": identity, "ref": repo["ref"]})
-                bound = self.store.bound_snapshot(run_id, source)
-                if bound is None:
-                    commit = await asyncio.to_thread(self.snapshots.resolve_ref, identity, repo["ref"])
-                    bound = Snapshot.for_commit(identity, commit)
-                    self.store.bind_snapshot(run_id, source, bound)
-                snapshot = await asyncio.to_thread(self.snapshots.import_snapshot, identity, bound.commit_sha)
-            except SnapshotError as exc:
-                failures.append({"repository": repo, "reason": str(exc)})
-                continue
-            if snapshot.snapshot_id in seen:
-                continue
-            seen.add(snapshot.snapshot_id)
-            item = {**snapshot.public(), "depth": repo.get("depth", "SKIM")}
-            if discovery is None and "depth" in repo:
-                explicit_depths[snapshot.snapshot_id] = repo["depth"]
-            if "structured_rubric" in spec:
-                item.update(is_anchor=False, role="CANDIDATE", discovery=repo.get("discovery", {}))
-            if context:
-                revision = await asyncio.to_thread(
-                    prepare_revision, self.store, self.snapshots, run_id, baseline_run_id,
-                    old_snapshots.get(repo.get("baseline_snapshot_id")), snapshot, context,
-                )
-                item.update(revision)
-            if item.get("reuse_mode", "FULL_RESEARCH") == "FULL_RESEARCH":
+        scheduler = Scheduler(self.store, run_id, "SKIM", self.store.scheduling(run_id).max_concurrency)
+
+        async def profile(snapshot, item):
+            async with scheduler.work(snapshot.snapshot_id):
                 await self.profile(run_id, snapshot, spec, item, generation=generations.get(snapshot.snapshot_id))
-            snapshots.append(item)
+
+        async with asyncio.TaskGroup() as group:
+            for repo in spec["repositories"]:
+                try:
+                    identity = repo["repo_identity"]
+                    source = encode({"repo_identity": identity, "ref": repo["ref"]})
+                    bound = self.store.bound_snapshot(run_id, source)
+                    if bound is None:
+                        commit = await asyncio.to_thread(self.snapshots.resolve_ref, identity, repo["ref"])
+                        bound = Snapshot.for_commit(identity, commit)
+                        self.store.bind_snapshot(run_id, source, bound)
+                    snapshot = await asyncio.to_thread(self.snapshots.import_snapshot, identity, bound.commit_sha)
+                except SnapshotError as exc:
+                    failures.append({"repository": repo, "reason": str(exc)})
+                    continue
+                if snapshot.snapshot_id in seen:
+                    continue
+                seen.add(snapshot.snapshot_id)
+                item = {**snapshot.public(), "depth": repo.get("depth", "SKIM")}
+                if discovery is None and "depth" in repo:
+                    explicit_depths[snapshot.snapshot_id] = repo["depth"]
+                if "structured_rubric" in spec:
+                    item.update(is_anchor=False, role="CANDIDATE", discovery=repo.get("discovery", {}))
+                if context:
+                    revision = await asyncio.to_thread(
+                        prepare_revision, self.store, self.snapshots, run_id, baseline_run_id,
+                        old_snapshots.get(repo.get("baseline_snapshot_id")), snapshot, context,
+                    )
+                    item.update(revision)
+                if item.get("reuse_mode", "FULL_RESEARCH") == "FULL_RESEARCH":
+                    group.create_task(profile(snapshot, item))
+                snapshots.append(item)
         run = self.store.get(run_id)
         estimate = self.allocate_candidate_depth(
             snapshots, spec, run, explicit_depths, self.store.covered_rubrics(run_id),
@@ -447,7 +461,15 @@ class Harness:
             packet = await self.skim_packet(run_id, snapshot, spec, phase, generation, schema is AnchorProfile)
             self.store.commit_turn(run_id, worker_id, phase, [message("user", encode(packet))],
                                    generation=generation)
+        else:
+            packet = json.loads(history[1]["content"])
         output = history[2:]
+        if not output and schema is SkimOutput and not spec["hard_constraints"]:
+            profile = await asyncio.to_thread(self.declaration_profile, snapshot, spec, packet)
+            if profile:
+                self.store.record_claim(run_id, worker_id, phase, profile, generation=generation)
+                return {"positioning": "Static declaration", "technology_stack": ["Python"],
+                        "hard_constraint_assessment": [], "information_gaps": []}
         if not output:
             output = await self.model.request(run_id, worker_id, generation=generation, text_format={
                 "type": "json_schema", "name": "anchor_profile" if schema is AnchorProfile else "skim",
@@ -466,6 +488,30 @@ class Harness:
             except ValueError:
                 continue
         return extracted.model_dump(exclude={"claims"})
+
+    def declaration_profile(self, snapshot, spec, packet):
+        prefix = snapshot.repo_identity.replace("/", "-") + "-"
+        # Only an explicit, repository-qualified field can bypass model profiling.
+        if not all(any(key.startswith(r["repo_identity"].replace("/", "-") + "-")
+                       for r in spec["repositories"]) for key in spec["rubric"]):
+            return None
+        labels = [key for key in spec["rubric"] if key.startswith(prefix)]
+        if len(labels) != 1:
+            return None
+        label = labels[0]
+        kind = {"backend": "Build backend is ", "python": "Python "}.get(label[len(prefix):])
+        if not kind:
+            return None
+        for item in packet["files"]:
+            if item["start_line"] != item["end_line"] or item["path"] != "pyproject.toml":
+                continue
+            key, _, raw = item["text"].partition("=")
+            if key.strip() != ("build-backend" if kind.startswith("Build") else "requires-python"):
+                continue
+            statement = kind + raw.partition("#")[0].strip().strip("'\"")
+            if fact_extractors.check(self.snapshots, item, statement):
+                return dict(rubric=label, scope="LOCAL", statement=statement,
+                            evidence_ids=[item["evidence_id"]], search_ids=[])
 
     async def skim_packet(self, run_id, snapshot, spec, phase, generation, is_anchor):
         entries, excluded = await asyncio.to_thread(self.snapshots.entries, snapshot)

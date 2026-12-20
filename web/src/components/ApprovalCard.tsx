@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatMicro, makeDecisionId } from "../format";
-import type { ApprovalRecord, BudgetState, PlanSnapshot, ResearchMode, RubricItem } from "../types";
+import type { ResearchTask, ApprovalRecord, BudgetState, PlanSnapshot, ResearchMode, RubricItem } from "../types";
 
 interface ApprovalCardProps {
   mode: ResearchMode;
@@ -335,6 +335,14 @@ export function ApprovalCard({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {Array.isArray(body.tasks) && (body.tasks as ResearchTask[])
+                          .filter(t => t.snapshot_id === snap.snapshot_id).map(t => (
+                            <div className="w-full text-xs" key={t.task_id}>
+                              <strong>{t.dimension} · {t.required ? "必答" : "选答"}</strong> {t.objective}
+                              <p>{t.completion_criteria.join("、")}</p>
+                              {t.depends_on.length > 0 && <p>依赖 {t.depends_on.join("、")}</p>}
+                            </div>
+                          ))}
                         {snap.is_anchor && (
                           <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-900 dark:bg-indigo-950/80 dark:text-indigo-300">
                             基准参照

@@ -361,7 +361,11 @@ async def synthesize(model, run_id, plan, results, claims, evidence):
     screening = screen_candidates(matrix, plan, indexed, requirements)
     snapshots = {item["snapshot_id"]: item for item in results}
     anchor = next((item["snapshot_id"] for item in snapshots.values() if item.get("is_anchor")), None)
-    proposals, can_review, incomplete = await generate(model, run_id, plan, matrix, screening)
+    static_matrix = (len(matrix) > 2 and bool(claims) and not plan["hard_constraints"]
+                     and all(c.get("verification", {}).get("method") == "declaration" for c in claims)
+                     and not plan.get("comparisons") and not plan.get("structured_rubric"))
+    proposals, can_review, incomplete = ([], False, False) if static_matrix else await generate(
+        model, run_id, plan, matrix, screening)
     # Preserve the simple comparison report when a two-snapshot synthesis returns no comparison.
     if len(matrix) == 2 and not any(item["kind"] == "COMPARISON" for item in proposals):
         proposals.extend(comparison_templates(matrix, anchor))

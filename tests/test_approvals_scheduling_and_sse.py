@@ -52,6 +52,14 @@ def test_terminal_stream_replays_exactly_the_events_after_last_event_id(data_dir
         }
         assert telemetry["cache_hit_rate"] == 0.2
         assert len(telemetry["attempts"]) == 2
+        assert sum(x["measured_micro"] for x in telemetry["breakdown"]) == 6
+        assert not any(x["reserved_micro"] for x in telemetry["breakdown"])
+        claim, = [e for e in events if e["type"] == "CLAIM_RECORDED"]
+        review, = [e for e in events if e["type"] == "CLAIM_REVIEWED"]
+        assert claim["claim_id"] == review["claim_id"]
+        assert claim["attempt_id"] != review["attempt_id"]
+        assert claim["evidence_ids"] == review["evidence_ids"]
+        assert client.get(f"{base}/events?after=1&limit=2").json() == events[1:3]
 
 
 def test_specified_spec_revisions_supersede_pending_approvals(client):

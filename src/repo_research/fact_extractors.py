@@ -22,7 +22,9 @@ def receipt(claim, proof, plan, method):
     return dict(version=VERSION, method=method,
                 assertion=fingerprint([claim[k] for k in ("rubric", "statement", "scope")]),
                 evidence=fingerprint(sorted((i["path"], i["sha256"], i["blob_oid"]) for i in proof)),
-                policy=fingerprint([plan.get(k) for k in ("goal", "hard_constraints", "semantic_review_rubrics")]),
+                policy=fingerprint([plan.get("goal"), plan.get("hard_constraints"), plan.get("semantic_review_rubrics"),
+                                    next(((t["objective"], t["completion_criteria"], t["depends_on"])
+                                          for t in plan.get("tasks", []) if t["task_id"] == claim.get("task_id")), None)]),
                 dependencies=sorted({i["path"] for i in proof}))
 
 

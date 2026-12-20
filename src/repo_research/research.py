@@ -7,6 +7,7 @@ from .context_governance import Artifacts, ContextGovernance, INLINE_BYTES, INLI
 from .contracts import REPOSITORY_DATA_POLICY, ClaimInput, ListInput, ReadInput, RetrieveInput, SearchInput
 from .model_client import BudgetExhausted, ModelError
 from .run_store import encode
+from .scheduler import Scheduler
 from .snapshot_store import Snapshot, SnapshotError
 from .synthesis import synthesize
 from .verification import review_evidence, review_searches, verify
@@ -39,21 +40,6 @@ COVERAGE_LABELS = {
 }
 
 
-class RequestRate:
-    def __init__(self, requests_per_second):
-        self.interval = 1 / requests_per_second
-        self.next_request = 0
-        self.lock = asyncio.Lock()
-
-    async def acquire(self):
-        loop = asyncio.get_running_loop()
-        async with self.lock:
-            delay = self.next_request - loop.time()
-            if delay > 0:
-                await asyncio.sleep(delay)
-            self.next_request = loop.time() + self.interval
-
-
 def coverage(status):
     return {"coverage_status": status, "coverage_label": COVERAGE_LABELS[status]}
 
@@ -81,8 +67,9 @@ class Research:
         if self.store.control(run_id) == "stop":
             stop.set()
         options = self.store.scheduling(run_id)
-        slots = asyncio.Semaphore(options.max_concurrency)
-        rate = RequestRate(options.max_requests_per_second)
+        scheduler = Scheduler(self.store, run_id, phase, options.max_concurrency)
+        finished = {row["snapshot_id"]: asyncio.Event() for row in plan["snapshots"]}
+        owners = {t["task_id"]: t for t in plan.get("tasks", [])}
         results = [item.copy() for item in plan["snapshots"]]
 
         async def research(item, result):
@@ -101,18 +88,35 @@ class Research:
             if phase != "RESEARCH":
                 result["status"] = progress["state"]
                 return
-            async with slots:
+            sid = snapshot.snapshot_id
+            targets = [t for t in owners.values() if t["snapshot_id"] == sid]
+            inputs = [owners[k] for t in targets for k in t["depends_on"] if owners[k]["snapshot_id"] != sid]
+            if inputs:
+                for dep in inputs:
+                    await finished[dep["snapshot_id"]].wait()
+                candidates, _ = self.store.findings(run_id, phase="RESEARCH")
+                missing = [dep["task_id"] for dep in inputs if not any(
+                    c["rubric"] == dep["rubric"] and c["snapshot_id"] == dep["snapshot_id"] for c in candidates)]
+                if missing:
+                    result.update(status="BLOCKED", reason="Missing prerequisite evidence")
+                    self.store.trace(run_id, "TASK_BLOCKED", snapshot_id=sid, links=missing,
+                                     reason_code="MISSING_PREREQUISITE", status="BLOCKED")
+                    return
+                result["prerequisite_evidence_ids"] = [key for c in candidates for key in c["evidence_ids"]
+                    if any(c["snapshot_id"] == x["snapshot_id"] and c["rubric"] == x["rubric"] for x in inputs)]
+            async with scheduler.work(sid, [t["task_id"] for t in targets], plan.get("plan_version")):
                 if stop.is_set():
                     result.update(status="BUDGET_EXHAUSTED", reason="Exploration stopped")
                     return
-                token = self.model.research_rate.set(rate)
-                try:
-                    await self.research_worker(run_id, snapshot, plan, result,
-                                               generations.get(snapshot.snapshot_id), options, stop)
-                finally:
-                    self.model.research_rate.reset(token)
+                await self.research_worker(run_id, snapshot, plan, result, generations.get(sid), options, stop)
 
-        tasks = [asyncio.create_task(research(item, result)) for item, result in zip(plan["snapshots"], results)]
+        async def worker(item, result):
+            try:
+                await research(item, result)
+            finally:
+                finished[item["snapshot_id"]].set()
+
+        tasks = [asyncio.create_task(worker(item, result)) for item, result in zip(plan["snapshots"], results)]
         if phase == "RESEARCH" and tasks:
             stopped = asyncio.create_task(stop.wait())
             workers = asyncio.gather(*tasks)
@@ -131,9 +135,10 @@ class Research:
             finally:
                 stopped.cancel()
                 await asyncio.gather(stopped, return_exceptions=True)
-                if not workers.done():
-                    workers.cancel()
-                    await asyncio.gather(workers, return_exceptions=True)
+                for task in tasks:
+                    if not task.done():
+                        task.cancel()
+                await asyncio.gather(workers, *tasks, return_exceptions=True)
         else:
             await asyncio.gather(*tasks)
         for item in results:
@@ -184,6 +189,11 @@ class Research:
                     "claim_id": matches[0]["claim_id"] if resolved else None,
                 })
         report["plan_version"] = plan.get("plan_version")
+        report["baseline_reviews"].extend(
+            {"baseline_claim_id": c["inherited_from_claim_id"], "claim_id": c["claim_id"],
+             "status": "REUSED" if c["status"] == "SUPPORTED" else "INVALIDATED"}
+            for c in claims if c.get("inherited_from_claim_id")
+        )
         report["missing_comparisons"] = [group for group in plan.get("comparisons", [])
             if group["required"] and not any(
                 v["status"] == "SUPPORTED" and v["rubric"] == group["dimension"]
@@ -230,6 +240,8 @@ class Research:
         if "tasks" in plan:
             packet["tasks"] = [t for t in plan["tasks"] if t["snapshot_id"] == snapshot.snapshot_id]
             packet["rubric"] = [t["rubric"] for t in packet["tasks"]]
+        if result.get("prerequisite_evidence_ids"):
+            packet["prerequisite_evidence_ids"] = result["prerequisite_evidence_ids"]
         dirty = result.get("dirty_leads", [])
         if dirty:
             instructions += (" Recheck dirty leads against the new commit. They are hypotheses. "
@@ -251,6 +263,8 @@ class Research:
                 async with asyncio.timeout(seconds):
                     await self.explore(run_id, snapshot, generation)
         except (BudgetExhausted, TimeoutError) as exc:
+            if isinstance(exc, TimeoutError):
+                self.store.trace(run_id, "BUDGET_DENIED", worker_id=worker_id, reason_code="TIME")
             status = {"status": "BUDGET_EXHAUSTED", "reason": str(exc) or "Repository time limit reached"}
         except asyncio.CancelledError:
             if not stop.is_set():
@@ -286,7 +300,8 @@ class Research:
                     "snapshot": snapshot.public(),
                     "skim": None,
                     "repair": {
-                        "claim": claim,
+                        "claim": {k: v for k, v in claim.items()
+                                  if k not in {"review_trace", "verification", "initial_review"}},
                         "evidence": review_evidence(proof[0]),
                         "searches": review_searches(proof[1][:10]),
                         "review_notes": claim["review_notes"],
@@ -352,6 +367,8 @@ class Research:
         while True:
             history, task, epoch, completed = self.store.research_context(run_id, worker_id)
             if completed >= options.max_deep_turns:
+                self.store.trace(run_id, "BUDGET_DENIED", worker_id=worker_id, reason_code="TURNS",
+                                 available=0, required=1)
                 raise BudgetExhausted("Deep turn limit reached")
             history = await governance.reset_if_needed(history, task, epoch, completed, retained)
             final = not governance.fits(history, TOOLS)
@@ -369,12 +386,17 @@ class Research:
                                               tools=CLAIM_TOOLS if final else TOOLS)
             calls = validated_calls(output, seen_calls)
             tool_outputs = []
+            reads = {}
             for call in calls:
                 if final and call["name"] != "record_claim":
                     payload = {"error": "tool is unavailable"}
+                elif call["name"] == "read" and call["arguments"] in reads:
+                    payload = reads[call["arguments"]].copy()
                 else:
                     payload = await self.tool(run_id, snapshot, entries, excluded, call,
                                               raw=raw, generation=generation)
+                    if call["name"] == "read":
+                        reads[call["arguments"]] = payload.copy()
                 if call["name"] in {"list", "search", "read", "retrieve"} and "error" not in payload:
                     payload["data_origin"] = "untrusted_repository"
                     if not raw:

@@ -225,5 +225,6 @@ class ContextGovernance:
         if not self.fits(new_history, self.tools):
             return history
         self.store.reset_context(self.run_id, self.worker_id, epoch, completed_turns, ids, summary,
-                                 kept, new_history, reason, generation=self.generation)
+                                 kept, new_history, reason, generation=self.generation,
+                                 before_tokens=current, after_tokens=self.estimate(new_history, tools=self.tools))
         return new_history

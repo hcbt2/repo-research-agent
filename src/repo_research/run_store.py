@@ -332,13 +332,13 @@ class RunStore:
         body.setdefault("trace_id", event_run_id)
         body.setdefault("span_id", body.get("attempt_id") if kind.startswith("ATTEMPT_") else new_id())
         body.setdefault("parent_span_id", body.get("attempt_id") if not kind.startswith("ATTEMPT_") and
-                        body.get("attempt_id") else event_run_id)
+                        body.get("attempt_id") else tracing.parent.get() or event_run_id)
         if tracing.tasks.get():
             body.setdefault("task_ids", list(tracing.tasks.get()))
         db.execute("""
             INSERT INTO events(run_id, seq, type, body, created_ms)
             SELECT ?, COALESCE(MAX(seq), 0) + 1, ?, ?, ? FROM events WHERE run_id = ?
-        """, (event_run_id, kind, encode(body), time.time_ns() // 1_000_000, event_run_id))
+        """, (event_run_id, kind, encode(tracing.project(kind, body)), time.time_ns() // 1_000_000, event_run_id))
 
     @staticmethod
     def _run(db, run_id):
@@ -440,7 +440,8 @@ class RunStore:
                     "evidence_ids": [mapped_sources[old] for old in claim["evidence_ids"]],
                     "search_ids": [mapped_searches[old] for old in claim.get("search_ids", [])],
                 }
-                body.pop("review_trace", None)
+                for field in ("review_trace", "task_id", "dimension", "initial_review", "repair_count"):
+                    body.pop(field, None)
                 self._event(db, run_id, "CLAIM_RECORDED", snapshot_id=snapshot.snapshot_id, claim_id=key,
                             evidence_ids=body["evidence_ids"], source_run_id=baseline_id, links=[claim["claim_id"]])
                 db.execute("INSERT INTO claims VALUES (?, ?, ?, ?)", (run_id, snapshot.snapshot_id, key, encode(body)))
@@ -496,6 +497,11 @@ class RunStore:
                 self._transition(db, run_id, run["state"], "FAILED")
             return self._view(db, run_id)
 
+    def trace(self, run_id, kind, **details):
+        with self.transaction() as db:
+            if self._run(db, run_id)["state"] not in TERMINAL_RUNS:
+                self._event(db, run_id, kind, **details)
+
     def events(self, run_id, after=0):
         return self.event_batch(run_id, after)[0]
 
@@ -503,7 +509,7 @@ class RunStore:
         with self.transaction(write=False) as db:
             state = self._run(db, run_id)["state"]
             events = [
-                {"seq": row["seq"], "created_ms": row["created_ms"], "type": row["type"], **json.loads(row["body"])}
+                {"seq": row["seq"], "created_ms": row["created_ms"], "type": row["type"], **tracing.project(row["type"], json.loads(row["body"]))}
                 for row in db.execute("""
                     SELECT seq, type, body, created_ms FROM events WHERE run_id = ? AND seq > ? ORDER BY seq LIMIT ?
                 """, (run_id, after, limit))
@@ -514,8 +520,9 @@ class RunStore:
         with self.transaction(write=False) as db:
             view = self._view(db, run_id)
             rows = db.execute("SELECT * FROM events WHERE run_id = ? ORDER BY seq", (run_id,)).fetchall()
+            ledger = db.execute("SELECT * FROM attempts WHERE run_id = ? ORDER BY rowid", (run_id,)).fetchall()
         timeline = [{"seq": row["seq"], "type": row["type"], "created_ms": row["created_ms"],
-                     **json.loads(row["body"])} for row in rows]
+                     **tracing.project(row["type"], json.loads(row["body"]))} for row in rows]
         attempts = {}
         offloads, resets, alerts = [], [], []
         durations = {}
@@ -531,9 +538,11 @@ class RunStore:
             elif kind == "ATTEMPT_RESERVED":
                 attempts[event["attempt_id"]] = {**event, "phase": phase, "usage": None}
             elif kind in {"ATTEMPT_SETTLED", "ATTEMPT_USAGE_UNKNOWN"}:
-                attempt = attempts[event["attempt_id"]]
+                attempt = attempts.get(event["attempt_id"])
+                if not attempt or attempt["usage"] is not None:
+                    continue
                 attempt.update(usage=event["usage"], spent_micro=event["spent_micro"],
-                               settled_ms=timestamp)
+                               settled_ms=timestamp, duration_ms=max(0, timestamp - attempt["created_ms"]))
                 if event["usage"]["known"]:
                     for key in tokens:
                         tokens[key] += event["usage"][key]
@@ -545,10 +554,25 @@ class RunStore:
                 resets.append(event)
         if started is not None and phase not in TERMINAL_RUNS:
             durations[phase] = max(0, time.time_ns() // 1_000_000 - started)
+        groups = {}
+        for row in ledger:
+            event = attempts.get(row["id"], {})
+            identity = event.get("snapshot_id") or "shared"
+            key = (row["phase"], identity)
+            group = groups.setdefault(key, dict(phase=row["phase"], snapshot_id=identity,
+                                                measured_micro=0, estimated_micro=0, reserved_micro=0,
+                                                tokens=0, requests=0))
+            group["requests"] += 1
+            if row["usage"] is None:
+                group["reserved_micro"] += row["reserved_micro"]
+                continue
+            usage = json.loads(row["usage"])
+            group["measured_micro" if usage["known"] else "estimated_micro"] += row["spent_micro"]
+            group["tokens"] += sum(usage[k] for k in tokens)
         inputs = tokens["hit_tokens"] + tokens["miss_tokens"]
         return {
             **{key: view[key] for key in ("run_id", "state", "budget", "price_book")},
-            "total_cost_micro": view["budget"]["spent_micro"],
+            "total_cost_micro": view["budget"]["spent_micro"], "breakdown": list(groups.values()),
             "cache_hit_rate": tokens["hit_tokens"] / inputs if inputs else None,
             "tokens": {**tokens, "total_input_tokens": inputs}, "phase_durations_ms": durations,
             "attempts": list(attempts.values()), "offloads": offloads, "resets": resets,
@@ -628,7 +652,7 @@ class RunStore:
                        (run_id, worker))
             if reason is not None:
                 kind = "SPEC_CLARIFICATION_FAILED" if subject == "ResearchSpec" else "PLAN_CLARIFICATION_FAILED"
-                self._event(db, run_id, kind, reason=reason)
+                self._event(db, run_id, kind, reason_code="CLARIFICATION_FAILED")
 
     @staticmethod
     def _plan_budget(run, limits):
@@ -777,7 +801,8 @@ class RunStore:
     def set_plan(self, run_id, plan):
         with self.transaction() as db:
             self._transition(db, run_id, "SKIM", "WAIT_PLAN")
-            plan.update(planning.compile_plan(plan))
+            if {"snapshots", "rubric", "hard_constraints"} <= plan.keys():
+                plan.update(planning.compile_plan(plan))
             self._approval(db, run_id, "ResearchPlan", plan)
 
     def begin_skim(self, run_id, spec, discovery, anchor, *, expected):
@@ -796,6 +821,13 @@ class RunStore:
                               TERMINAL_RUNS).fetchall()
             for run in runs:
                 run_id, phase = run["id"], run["state"]
+                for row in db.execute("""
+                    SELECT json_extract(body, '$.span_id') AS span FROM events
+                    WHERE run_id=? AND type='TASK_STARTED'
+                    EXCEPT SELECT json_extract(body, '$.span_id') FROM events
+                    WHERE run_id=? AND type='TASK_FINISHED'
+                """, (run_id, run_id)).fetchall():
+                    self._event(db, run_id, "TASK_FINISHED", span_id=row["span"], status="INTERRUPTED")
                 settled = self._settle_pending(db, run)
                 generations = {
                     row["id"]: row["generation"] for row in db.execute("""
@@ -1191,7 +1223,12 @@ class RunStore:
                 UPDATE runs SET reserved_micro = reserved_micro + ?, reserved_tokens = reserved_tokens + ?
                 WHERE id = ?
             """, (cost, tokens, run_id))
-            self._event(db, run_id, "ATTEMPT_RESERVED", attempt_id=attempt, worker_id=worker_id,
+            previous = db.execute("""
+                SELECT id FROM attempts WHERE run_id=? AND worker_id=? AND generation < ?
+                ORDER BY rowid DESC LIMIT 1
+            """, (run_id, worker_id, generation)).fetchone()
+            self._event(db, run_id, "ATTEMPT_RESERVED", snapshot_id=tracing.snapshot.get(),
+                        links=[previous[0]] if previous else [], attempt_id=attempt, worker_id=worker_id,
                         reserved_micro=cost, input_estimate=input_estimate, max_output_tokens=max_output,
                         generation=generation, phase=run["state"], **tracing.purpose.get())
             return attempt
@@ -1281,6 +1318,8 @@ class RunStore:
             run = self._run(db, run_id)
             limit = json.loads(run["spec"]).get("max_repo_bytes", 64 * 1024 * 1024)
             if amount > limit - worker["research_bytes"] or run["control"] == "stop":
+                self._event(db, run_id, "BUDGET_DENIED", reason_code="BYTES" if not run["control"] else "STOP",
+                            worker_id=worker_id, required=amount, available=limit - worker["research_bytes"])
                 return False
             db.execute("UPDATE workers SET research_bytes = research_bytes + ? WHERE run_id = ? AND id = ?",
                        (amount, run_id, worker_id))
@@ -1347,7 +1386,7 @@ class RunStore:
             return ids, recent
 
     def reset_context(self, run_id, worker_id, epoch, completed_turns, findings, summary,
-                      retained, history, reason, *, generation):
+                      retained, history, reason, *, generation, before_tokens=None, after_tokens=None):
         with self.transaction() as db:
             self._fence(db, run_id, worker_id, generation, "RESEARCH")
             self._require(db, run_id, "RESEARCH")
@@ -1370,6 +1409,7 @@ class RunStore:
             db.execute("UPDATE workers SET research_history = ? WHERE run_id = ? AND id = ?",
                        (encode(history), run_id, worker_id))
             self._event(db, run_id, "CONTEXT_RESET", checkpoint_id=checkpoint_id, worker_id=worker_id,
+                        before_tokens=before_tokens, after_tokens=after_tokens, generation=generation,
                         context_epoch=epoch + 1, fallback=reason != "structured", reason=reason,
                         last_committed_event_seq=seq, retained_protocol_items=len(retained))
 

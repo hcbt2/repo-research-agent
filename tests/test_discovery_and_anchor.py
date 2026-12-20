@@ -358,7 +358,7 @@ def test_headless_discovery_modes_approve_both_subjects(data_dir, remote, mode):
     code = main(["run", "-"], data_dir=data_dir, remote_source=lambda _: str(bare),
                 model_transport=httpx.MockTransport(model), github_transport=httpx.MockTransport(github),
                 stdin=io.StringIO(json.dumps(payload)), stdout=stdout)
-    assert code == 0
+    assert code == 3
     result = json.loads(stdout.getvalue())
     assert result["state"] == "PARTIAL"
     assert result["matrix"][0]["snapshot"]["is_anchor"] is (mode == "anchor")

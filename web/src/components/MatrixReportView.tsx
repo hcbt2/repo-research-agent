@@ -12,10 +12,11 @@ import type { PlanSnapshot, RubricItem, RunReport, VerdictRecord } from "../type
 
 interface MatrixReportViewProps {
   report: RunReport;
+  onTrace: (id: string) => void;
   onOpenEvidence: (evidenceId: string) => void;
 }
 
-export function MatrixReportView({ report, onOpenEvidence }: MatrixReportViewProps) {
+export function MatrixReportView({ onTrace, report, onOpenEvidence }: MatrixReportViewProps) {
   // Ensure AnchorSnapshot is always pinned as the leftmost repository column
   const sortedRows = [...(report.matrix || [])].sort(
     (a, b) => Number(Boolean(b.snapshot.is_anchor)) - Number(Boolean(a.snapshot.is_anchor)),
@@ -37,7 +38,7 @@ export function MatrixReportView({ report, onOpenEvidence }: MatrixReportViewPro
     const hardSet = new Set(
       Array.isArray(report.hard_constraints) ? report.hard_constraints : [],
     );
-    const firstCells = sortedRows[0]?.cells || {};
+    const firstCells = Object.assign({}, ...sortedRows.map(row => row.cells));
     return Object.keys(firstCells).map((id) => ({
       id,
       isHard: hardSet.has(id),
@@ -45,6 +46,7 @@ export function MatrixReportView({ report, onOpenEvidence }: MatrixReportViewPro
   })();
 
   const coverageCounts = {
+    UNRESOLVED: 0,
     EVIDENCED: 0,
     SKIM_ONLY: 0,
     BUDGET_EXHAUSTED: 0,
@@ -75,7 +77,7 @@ export function MatrixReportView({ report, onOpenEvidence }: MatrixReportViewPro
           {/* 4-state Coverage Summary Pills */}
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300">
-              已取证 {coverageCounts.EVIDENCED}
+              已取证 {coverageCounts.EVIDENCED} · 待补证 {coverageCounts.UNRESOLVED}
             </span>
             <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 font-medium text-sky-900 dark:border-sky-800/70 dark:bg-sky-950/50 dark:text-sky-300">
               仅速览 {coverageCounts.SKIM_ONLY}
@@ -267,6 +269,8 @@ export function MatrixReportView({ report, onOpenEvidence }: MatrixReportViewPro
                                   {/* Pure escaped plain text statement */}
                                   <p className="leading-relaxed text-stone-800 dark:text-zinc-200">
                                     {claim.statement}
+                                    <button className="ml-2 text-xs text-teal-700 underline" data-testid="claim-trace"
+                                      onClick={() => onTrace(claim.claim_id)}>查看执行轨迹</button>
                                   </p>
 
                                   {/* Evidence citation pills */}
@@ -302,7 +306,9 @@ export function MatrixReportView({ report, onOpenEvidence }: MatrixReportViewPro
                             </div>
                           ) : (
                             <div className="rounded-lg border border-dashed border-stone-200 p-2.5 text-[11px] text-stone-400 dark:border-zinc-800 dark:text-zinc-500">
-                              暂无已核验通过的源码证据（仅代表取证覆盖空白，不推定缺少该特性）
+                              {!cell ? "不适用" : unverifiedCount ? "未证实" : "未答"} · 不推定缺少该特性
+                              {cell?.unverified_claim_ids.map(id => <button key={id} onClick={() => onTrace(id)}
+                                className="ml-2 underline">查看核验轨迹</button>)}
                             </div>
                           )}
 
