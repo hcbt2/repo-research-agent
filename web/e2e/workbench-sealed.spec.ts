@@ -135,8 +135,12 @@ test("global cap applies only to new runs without form overrides", async ({ page
   const endpoint = "/settings";
   const previous = await (await page.request.get(endpoint)).json();
   try {
-    await page.getByText("全局设置", {exact: true}).click();
     const cap = page.getByLabel("单次调研费用上限（美元）");
+    await page.route("**/settings", async route => {
+      await expect(cap).toBeDisabled();
+      await route.continue();
+    }, {times: 1});
+    await page.getByText("全局设置", {exact: true}).click();
     await cap.fill("0.03");
     await page.getByRole("button", {name: "保存", exact: true}).click();
     await expect(page.getByText("已保存，仅影响后续运行")).toBeVisible();

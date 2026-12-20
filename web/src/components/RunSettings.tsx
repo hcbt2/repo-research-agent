@@ -28,7 +28,7 @@ export function RunSettings() {
       }}>
       <label>单次调研费用上限（美元）
         <input className="mt-2 w-full rounded border p-2" type="number" min="0" step="0.000001"
-          placeholder="使用服务端默认值" value={value} onChange={e => setValue(e.target.value)} />
+          disabled={!ready} placeholder="使用服务端默认值" value={value} onChange={e => setValue(e.target.value)} />
       </label>
       <button disabled={!ready} className="mt-2 font-semibold">保存</button>
       <p role="status">{message}</p>
