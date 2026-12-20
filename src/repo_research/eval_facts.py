@@ -43,27 +43,45 @@ def evaluate(facts, claims, labels=None):
     positive = {f["checkpoint_id"] for f in facts if f["polarity"] == "SUPPORTED"}
     covered, errors, pending, seen = set(), set(), {}, set()
     correct = supported = 0
+    seen_facts = set()
     stale = {f["checkpoint_id"]: "unanswered" for f in facts if f["stale"]}
     for claim in claims:
         if claim["status"] != "SUPPORTED":
             continue
         rubric = claim.get("rubric") or claim.get("checkpoint")
-        for part in re.split(r";\s*|(?<=\.)\s+(?=[A-Z])|。", claim["statement"]):
+        parts = re.split(r";\s*|(?<=\.)\s+(?=[A-Z])|。|\s+and\s+(?=(?:requires )?Python\s*[>=<])",
+                         claim["statement"])
+        for part in parts:
             atom = normalize(part)
-            if not atom or (rubric, atom) in seen:
+            scope = claim.get("repository")
+            identity = (scope, rubric, atom)
+            if not atom or identity in seen:
                 continue
-            seen.add((rubric, atom))
+            seen.add(identity)
             packet = dict(statement=part, citations=claim["citations"], rubric=rubric)
-            token = digest(packet)
+            token = digest([digest(claim), packet])
+            if claim.get("verdict"):
+                label = (labels or {}).get(token)
+                if label:
+                    correct += label.get("correct") is True
+                    supported += label.get("supported") is True and bool(packet["citations"])
+                else:
+                    pending[token] = packet
+                continue
             label = (labels or {}).get(token)
             candidates = [f for f in facts if rubric in {f["checkpoint_id"], f["dimension"]}]
+            exact = [f for f in facts if atom in map(normalize, f["assertions"])]
+            if exact:
+                candidates = exact
             if len(candidates) == 1:
                 target = candidates[0]
                 candidates += [f for f in facts if f != target and f["attribute"] == target["attribute"]
                                and f["subject"] == target["subject"]]
+            candidates = [f for f in candidates if not scope or f["subject"] == scope]
             hits = [f for f in candidates if match(atom, f)]
             if label:
-                hits = [f for f in facts if f["checkpoint_id"] == label["checkpoint"]]
+                hits = [f for f in facts if f["checkpoint_id"] == label["checkpoint"]
+                        and (not scope or f["subject"] == scope)]
             if len(hits) != 1:
                 if not any(match(atom, f) is False for f in candidates):
                     pending[token] = packet
@@ -74,6 +92,10 @@ def evaluate(facts, claims, labels=None):
             f, = hits
             key = f["checkpoint_id"]
             valid = key in positive if not label else label["correct"] is True
+            if (key, valid) in seen_facts:
+                seen.remove(identity)
+                continue
+            seen_facts.add((key, valid))
             proof = bool(f["groups"]) and all(
                 any(covers(c, r) for r in group for c in claim["citations"]) for group in f["groups"]
             )
@@ -96,3 +118,24 @@ def evaluate(facts, claims, labels=None):
                 support=[supported, len(seen)], stale=stale, adversarial=sorted(errors - stale.keys()),
                 pending=pending, facts_digest=digest(facts), scorer="v3",
                 scorer_digest=sha256(Path(__file__).read_bytes()).hexdigest())
+
+
+def submissions(record):
+    """Rebuild claims from original reports even if a v2 adapter lost the rubric."""
+    report = record.get("report")
+    if not report:
+        return record["artifact"]["claims"]
+    sources = report["evidence"]
+
+    def citations(keys):
+        return [dict(repository=sources[k]["repo_identity"], commit=sources[k]["commit_sha"],
+                     path=sources[k]["path"], start_line=sources[k]["start_line"],
+                     end_line=sources[k]["end_line"]) for k in keys if k in sources]
+
+    claims = [dict(id=c["claim_id"], rubric=c["rubric"], statement=c["statement"], status=c["status"],
+                   repository=row["snapshot"]["repo_identity"], citations=citations(c["evidence_ids"]))
+              for row in report["matrix"] for cell in row["cells"].values() for c in cell["claims"]]
+    claims.extend(dict(id=v["verdict_id"], verdict=True, rubric=v["rubric"], statement=v["conclusion"],
+                       status=v["status"], citations=citations(k for side in v["sides"] for k in side["evidence_ids"]))
+                  for v in report["verdicts"] if v["status"] == "SUPPORTED")
+    return claims

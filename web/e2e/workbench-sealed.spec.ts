@@ -129,3 +129,28 @@ test("the workbench command serves the built workbench and shuts down cleanly", 
     await testInfo.attach("workbench-process", { path: logPath, contentType: "text/plain" });
   }
 });
+
+test("global cap applies only to new runs without form overrides", async ({ page }) => {
+  await page.goto("/");
+  const endpoint = "/settings";
+  const previous = await (await page.request.get(endpoint)).json();
+  try {
+    await page.getByText("全局设置", {exact: true}).click();
+    const cap = page.getByLabel("单次调研费用上限（美元）");
+    await cap.fill("0.03");
+    await page.getByRole("button", {name: "保存", exact: true}).click();
+    await expect(page.getByText("已保存，仅影响后续运行")).toBeVisible();
+    await page.getByText("全局设置", {exact: true}).click();
+    const created = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/runs"));
+    await page.getByTestId("launch-submit-btn").click();
+    const response = await created;
+    expect(response.request().postDataJSON()).not.toHaveProperty("budget_micro");
+    expect(response.request().postDataJSON()).not.toHaveProperty("token_limit");
+    const run = await response.json();
+    expect(run.budget.budget_micro).toBe(30_000);
+    await page.request.put(endpoint, {data: {budget_micro: 0}});
+    expect((await (await page.request.get("/runs/" + run.run_id)).json()).budget.budget_micro).toBe(30_000);
+  } finally {
+    await page.request.put(endpoint, {data: previous});
+  }
+});

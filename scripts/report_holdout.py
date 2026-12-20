@@ -3,7 +3,7 @@ from collections import Counter
 import json
 from pathlib import Path
 
-from repo_research.eval_facts import evaluate
+from repo_research.eval_facts import evaluate, submissions
 from repo_research.evaluation import aggregate
 
 
@@ -53,7 +53,7 @@ def build(gold_dir, ablation, cross_version, reviewed):
         detail = describe(path, report["cases"][case_id][variant])
         if facts:
             detail["facts_v3"] = evaluate([f for f in facts if f["case_id"] == case_id],
-                                          load(path)["artifact"]["claims"])
+                                          submissions(load(path)))
         report["run_details"].setdefault(case_id, {})[variant] = detail
     if cross_execution is not None:
         report["cross_version_execution"] = {

@@ -1,4 +1,3 @@
-from repo_research.eval_facts import normalize
 import asyncio
 from contextlib import asynccontextmanager, nullcontext
 import json
@@ -16,6 +15,7 @@ import uvicorn
 
 from .app import open_harness
 from .contracts import Decision, Label, Payload, RunInput, default_price_book
+from .eval_facts import normalize
 from .eval_protocol import evaluate_gate, fingerprint
 from .evaluation import ABLATIONS, REVIEWS, Conditions, EvaluationArtifact, GoldCase, ScoredClaim, aggregate
 from .evaluation import require_unique, score

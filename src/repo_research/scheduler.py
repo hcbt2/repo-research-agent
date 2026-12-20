@@ -1,5 +1,6 @@
 """Bound execution separately from model request spacing."""
 import asyncio
+from time import monotonic
 from contextlib import asynccontextmanager
 
 from . import tracing
@@ -11,13 +12,15 @@ class RequestRate:
         self.next_request = 0
         self.lock = asyncio.Lock()
 
-    async def acquire(self):
-        loop = asyncio.get_running_loop()
+    async def admit(self, reserve):
+        # A slow SQLite transaction must not consume the interval between sends.
         async with self.lock:
-            delay = self.next_request - loop.time()
-            if delay > 0:
+            while (delay := self.next_request - monotonic()) > 0:
                 await asyncio.sleep(delay)
-            self.next_request = loop.time() + self.interval
+            attempt = reserve()
+            if attempt is not None:
+                self.next_request = monotonic() + self.interval
+            return attempt
 
 
 class Scheduler:

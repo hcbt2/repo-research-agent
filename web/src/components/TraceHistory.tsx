@@ -29,9 +29,9 @@ export function TraceHistory({ runId, focus, live, onEvidence, onClear }: {
   }, [runId]);
   const rows = [...new Map([...past, ...live].map(e => [e.seq, e])).values()].sort((a,b) => a.seq-b.seq);
   const related = new Set(rows.filter(e => ids(e).includes(focus)).flatMap(ids));
-  const linked = rows.filter(e => ids(e).some(k => related.has(k)));
-  const attempts = new Set(linked.map(e => e.attempt_id).filter(Boolean));
-  const visible = rows.filter(e => (!focus || linked.includes(e) || attempts.has(e.attempt_id)) &&
+  const linked = new Set(rows.filter(e => ids(e).some(k => related.has(k))));
+  const attempts = new Set([...linked].map(e => e.attempt_id).filter(Boolean));
+  const visible = rows.filter(e => (!focus || linked.has(e) || attempts.has(e.attempt_id)) &&
     (!failed || /ERROR|FAILED|UNKNOWN|DENIED|BLOCKED|CONTRADICTED|INSUFFICIENT|INTERRUPTED|DOWNGRADED/.test(
       [e.type, e.status, e.state].join(" "))));
   const origin = Number(rows[0]?.created_ms || 0);

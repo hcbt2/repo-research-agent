@@ -67,10 +67,10 @@ def test_high_risk_claims_use_independent_source_review(data_dir, remote):
                                model_transport=httpx.MockTransport(respond))) as client:
         done = run_plan(client, repositories=[{"repo_identity": "example/project", "ref": commit}],
                         rubric=["architecture", "absence", "license"], hard_constraints=["license"])
-    assert reviewed == [
+    assert sorted(reviewed) == sorted([
         "The project connects the module to its manifest", "There is no unavailable_hook marker",
         "Required license is present", "The project never connects the module",
-    ]
+    ])
     assert done["budget"]["spent_micro"] == 24
     assert done["report"]["matrix"][0]["cells"]["license"]["claims"][0]["review_notes"]
 

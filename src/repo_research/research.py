@@ -200,7 +200,7 @@ class Research:
                 and v["kind"] in {"COMPARISON", "ANCHOR_GAP"} for v in report["verdicts"]
             )]
         report["claim_verification"] = [
-            {key: claim[key] for key in ("claim_id", "snapshot_id", "rubric", "status", "repair_count",
+            {key: claim[key] for key in ("claim_id", "snapshot_id", "rubric", "status", "repair_count", "evidence_ids",
                                         "verification", "review_trace", "review_notes", "initial_review", "constraint_status") if key in claim}
             for claim in claims
         ]

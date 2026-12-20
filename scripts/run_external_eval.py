@@ -1,6 +1,5 @@
 """Run the pinned dsh evaluation client with metered model access."""
 
-from repo_research.eval_facts import normalize
 import argparse
 from contextlib import ExitStack, contextmanager
 import json
@@ -20,6 +19,7 @@ import httpx
 import uvicorn
 
 from repo_research.contracts import PriceBook, default_price_book
+from repo_research.eval_facts import normalize
 from repo_research.eval_protocol import evaluate_gate, hashed_id
 from repo_research.eval_run import MeteredCase
 from repo_research.evaluation import EvaluationArtifact, EvaluationAttempt, GoldCase, ScoredClaim, score
@@ -333,7 +333,9 @@ def benchmark_prompt(case, snapshots):
     observed = {(row["repo_identity"], row["commit_sha"]) for row in snapshots}
     if len(snapshots) != 17 or expected != observed:
         raise ValueError("benchmark workspace does not match the frozen repository commits")
-    claims_schema = json.dumps(ScoredClaim.model_json_schema(), ensure_ascii=True)
+    schema = ScoredClaim.model_json_schema()
+    schema["properties"].pop("rubric", None)  # Internal adapter metadata stays off the wire.
+    claims_schema = json.dumps(schema, ensure_ascii=True)
     return (
         f"{case.research.goal}\n"
         "Use only the staged snapshots below. Directory names are relative to the current directory. "

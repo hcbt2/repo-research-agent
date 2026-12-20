@@ -74,7 +74,11 @@ export function MatrixReportView({ onTrace, report, onOpenEvidence }: MatrixRepo
             </p>
           </div>
 
-          {/* 4-state Coverage Summary Pills */}
+          {!report.plan_version && <span className="text-xs text-amber-700">历史报告 · 轨迹可能不完整</span>}
+          {report.tasks && <span className="text-xs">
+            已核验必答项 {report.tasks.filter(t => t.required && t.status === "SATISFIED").length}
+            /{report.tasks.filter(t => t.required).length}
+          </span>}
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300">
               已取证 {coverageCounts.EVIDENCED} · 待补证 {coverageCounts.UNRESOLVED}
@@ -306,7 +310,9 @@ export function MatrixReportView({ onTrace, report, onOpenEvidence }: MatrixRepo
                             </div>
                           ) : (
                             <div className="rounded-lg border border-dashed border-stone-200 p-2.5 text-[11px] text-stone-400 dark:border-zinc-800 dark:text-zinc-500">
-                              {!cell ? "不适用" : unverifiedCount ? "未证实" : "未答"} · 不推定缺少该特性
+                              {!cell ? "不适用" : report.tasks?.some(t => t.snapshot_id === snapshot.snapshot_id
+                                && t.dimension === rubric.id && t.status === "BLOCKED")
+                                ? "前置任务未完成" : unverifiedCount ? "未证实" : "未答"} · 不推定缺少该特性
                               {cell?.unverified_claim_ids.map(id => <button key={id} onClick={() => onTrace(id)}
                                 className="ml-2 underline">查看核验轨迹</button>)}
                             </div>

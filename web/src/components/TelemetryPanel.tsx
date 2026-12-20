@@ -208,13 +208,15 @@ export function TelemetryPanel({
             <dd data-testid="telemetry-reserved-micro" className="text-right font-mono">
               {effectiveBudget.reserved_micro.toLocaleString("zh-CN")} 微元
             </dd>
-            <dt>核验/综合保底：</dt>
+            {effectiveBudget.verify_floor_micro + effectiveBudget.synthesize_floor_micro > 0 && <>
+            <dt>旧版核验/综合保底：</dt>
             <dd className="text-right font-mono">
               {(
                 effectiveBudget.verify_floor_micro + effectiveBudget.synthesize_floor_micro
               ).toLocaleString("zh-CN")}{" "}
               微元
             </dd>
+            </>}
             <dt>总预算上限：</dt>
             <dd data-testid="telemetry-limit-micro" className="text-right font-mono font-semibold">
               {effectiveBudget.budget_micro.toLocaleString("zh-CN")} 微元

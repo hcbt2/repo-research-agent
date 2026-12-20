@@ -56,3 +56,24 @@ def test_closeout_has_no_bill_on_refusal(data_dir, limits, reason):
     assert store.events(run)[-1]["reason_code"] == reason
     assert not store.telemetry(run)["attempts"]
     assert store.get(run)["budget"]["reserved_tokens"] == 0
+
+
+@pytest.mark.asyncio
+async def test_rate_interval_starts_after_reservation(monkeypatch):
+    from repo_research import scheduler
+
+    clock = [0.0]
+    rate = scheduler.RequestRate(10)
+
+    async def advance(seconds):
+        clock[0] += seconds
+
+    def reserve():
+        clock[0] += 0.2
+        return "attempt"
+
+    monkeypatch.setattr(scheduler, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(scheduler.asyncio, "sleep", advance)
+    assert await rate.admit(reserve) == "attempt"
+    assert await rate.admit(lambda: "next") == "next"
+    assert clock[0] == pytest.approx(0.3)
